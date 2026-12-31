@@ -33,6 +33,8 @@ export function useLocalMedia() {
   const cameraStreamRef = useRef<MediaStream | null>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
   const stopScreenShareRef = useRef<() => void>(() => undefined);
+  const deviceIds = useRef<{ audio?: string; video?: string }>({});
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
 
   const setActiveStream = useCallback((next: MediaStream | null) => {
     streamRef.current = next;
@@ -73,10 +75,16 @@ export function useLocalMedia() {
     setError(null);
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
-        throw new Error("Camera and microphone access requires a browser with media device support.");
+        throw new Error(
+          "Camera and microphone access requires a browser with media device support.",
+        );
       }
       stopTracks(streamRef.current);
-      const next = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+      const { audio, video } = deviceIds.current;
+      const next = await navigator.mediaDevices.getUserMedia({
+        audio: audio ? { deviceId: { exact: audio } } : true,
+        video: video ? { deviceId: { exact: video } } : true,
+      });
       next.getAudioTracks().forEach((track) => {
         track.enabled = audioEnabled;
       });
@@ -85,6 +93,7 @@ export function useLocalMedia() {
       });
       cameraStreamRef.current = next;
       setActiveStream(next);
+      setDevices((await navigator.mediaDevices.enumerateDevices?.()) ?? []);
     } catch (caught) {
       setError(mediaErrorMessage(caught));
     } finally {
@@ -158,7 +167,19 @@ export function useLocalMedia() {
     }
   }, [setActiveStream]);
 
+  const selectDevice = useCallback(
+    async (kind: "audio" | "video", deviceId: string) => {
+      // Changing devices while sharing would replace the shared screen.
+      if (screenStreamRef.current) return;
+      deviceIds.current = { ...deviceIds.current, [kind]: deviceId };
+      await startPreview();
+    },
+    [startPreview],
+  );
+
   return {
+    devices,
+    selectDevice,
     stream,
     audioEnabled,
     videoEnabled,

@@ -29,6 +29,7 @@ interface PeerEntry {
   name: string;
   stream: MediaStream;
   announcedOfferId?: string;
+  answeredRemoteOffer?: boolean;
   chatWindowStartedAt: number;
   chatMessagesInWindow: number;
   seenMessageIds: Set<string>;
@@ -113,7 +114,7 @@ function safeJson(value: unknown): Record<string, unknown> | null {
 export class WebTorrentMesh {
   private readonly roomCode: string;
   private readonly displayName: string;
-  private readonly localStream: MediaStream | null;
+  private localStream: MediaStream | null;
   private readonly rtcConfig: WebRtcConfig;
   private readonly callbacks: WebTorrentMeshCallbacks;
   private readonly peerId = randomBytes(20);
@@ -151,6 +152,18 @@ export class WebTorrentMesh {
     this.announceTimer = setInterval(() => {
       void this.announceToConnectedTrackers();
     }, TRACKER_ANNOUNCE_INTERVAL);
+  }
+
+  /** Swap outgoing tracks (screen share, device change) without renegotiating. */
+  setLocalStream(stream: MediaStream | null): void {
+    this.localStream = stream;
+    for (const peer of [...this.peers.values(), ...this.pendingOffers.values()]) {
+      for (const sender of peer.pc.getSenders()) {
+        const kind = sender.track?.kind;
+        const next = stream?.getTracks().find((track) => track.kind === kind);
+        if (next && next !== sender.track) void sender.replaceTrack(next).catch(() => undefined);
+      }
+    }
   }
 
   sendChat(body: string): void {
@@ -328,7 +341,11 @@ export class WebTorrentMesh {
       const offerId = toHex(offerIdBytes);
       const entry = this.pendingOffers.get(offerId);
       if (!entry) return;
-      if (this.peers.has(remoteId)) {
+      const existing = this.peers.get(remoteId);
+      // Both sides may answer each other's offer at once. The offer from the smaller ID wins,
+      // so both browsers keep the same connection.
+      const replaceExisting = existing?.answeredRemoteOffer === true && toHex(this.peerId) < remoteId;
+      if ((existing && !replaceExisting) || (!existing && this.peers.size >= MAX_PEERS)) {
         this.pendingOffers.delete(offerId);
         const duplicateTimer = this.pendingOfferTimers.get(offerId);
         if (duplicateTimer) clearTimeout(duplicateTimer);
@@ -342,6 +359,11 @@ export class WebTorrentMesh {
       this.pendingOfferTimers.delete(offerId);
       this.peers.set(remoteId, entry);
       entry.id = remoteId;
+      if (existing) {
+        entry.name = existing.name;
+        existing.channel?.close();
+        existing.pc.close();
+      }
       try {
         await entry.pc.setRemoteDescription(data["answer"] as RTCSessionDescriptionInit);
         this.publishPeer(entry);
@@ -352,10 +374,12 @@ export class WebTorrentMesh {
     }
 
     if (data["offer"] && data["offer_id"]) {
-      if (this.peers.has(remoteId) || !canAcceptPeer(this.peers.size, this.pendingOffers.size)) return;
+      // Our own unanswered offers must not block offers from others.
+      if (this.peers.has(remoteId) || this.peers.size >= MAX_PEERS) return;
       const offerIdBytes = fromBinary(data["offer_id"]);
       if (!offerIdBytes) return;
       const entry = this.createPeerEntry(remoteId);
+      entry.answeredRemoteOffer = true;
       this.peers.set(remoteId, entry);
       try {
         await entry.pc.setRemoteDescription(data["offer"] as RTCSessionDescriptionInit);
@@ -374,6 +398,8 @@ export class WebTorrentMesh {
         }));
         this.publishPeer(entry);
       } catch (error) {
+        // A connection that was replaced meanwhile must not remove its successor.
+        if (this.peers.get(remoteId) !== entry) return;
         this.removePeer(remoteId);
         this.callbacks.onStatus(error instanceof Error ? error.message : "Could not answer a peer offer.");
       }
@@ -411,7 +437,7 @@ export class WebTorrentMesh {
     };
     pc.onconnectionstatechange = () => {
       this.publishPeer(entry);
-      if (pc.connectionState === "failed" || pc.connectionState === "closed") this.removePeer(entry.id);
+      if (pc.connectionState === "failed" || pc.connectionState === "closed") this.removeEntry(entry);
     };
     return entry;
   }
@@ -462,7 +488,7 @@ export class WebTorrentMesh {
           sentAt: new Date(sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
         });
       } else if (data["type"] === "leave") {
-        this.removePeer(entry.id);
+        this.removeEntry(entry);
       }
     };
     channel.onclose = () => this.publishPeer(entry);
@@ -470,7 +496,7 @@ export class WebTorrentMesh {
   }
 
   private publishPeer(entry: PeerEntry): void {
-    if (!entry.id.startsWith("pending-")) {
+    if (this.peers.get(entry.id) === entry) {
       this.callbacks.onPeer({
         id: entry.id,
         name: entry.name,
@@ -478,6 +504,10 @@ export class WebTorrentMesh {
         state: entry.pc.connectionState,
       });
     }
+  }
+
+  private removeEntry(entry: PeerEntry): void {
+    if (this.peers.get(entry.id) === entry) this.removePeer(entry.id);
   }
 
   private removePeer(id: string): void {

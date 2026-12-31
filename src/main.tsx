@@ -2,7 +2,12 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { RouterProvider } from "@tanstack/react-router";
 import { getRouter } from "./router";
+import "@fontsource/montserrat/latin-500.css";
+import "@fontsource/montserrat/latin-600.css";
+import "@fontsource/montserrat/latin-700.css";
+import "@fortawesome/fontawesome-free/css/all.min.css";
 import "./styles.css";
+import "./mirotalk.css";
 
 // Keep the app dark by default, regardless of the operating-system theme.
 document.documentElement.classList.add("dark");

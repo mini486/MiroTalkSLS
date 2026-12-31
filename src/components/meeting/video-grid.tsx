@@ -1,4 +1,4 @@
-import { MonitorUp, RadioTower } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { LocalMediaController } from "@/hooks/use-local-media";
 import type { MeshPeer } from "@/lib/signaling/webtorrent-mesh";
 import { LocalVideo } from "./local-video";
@@ -9,45 +9,78 @@ interface VideoGridProps {
   peers: MeshPeer[];
 }
 
+const GAP = 8;
+
+/** Largest 16:9 tile that lets `count` tiles fit in the area, as MiroTalk's grid does. */
+export function fitTiles(width: number, height: number, count: number) {
+  let best = 0;
+  for (let columns = 1; columns <= count; columns += 1) {
+    const rows = Math.ceil(count / columns);
+    const tile = Math.min(
+      (width - GAP * (columns - 1)) / columns,
+      ((height - GAP * (rows - 1)) / rows) * (16 / 9),
+    );
+    best = Math.max(best, tile);
+  }
+  return Math.max(0, Math.floor(best) - 1);
+}
+
 export function VideoGrid({ media, displayName, peers }: VideoGridProps) {
-  const connectedPeers = peers.filter((peer) => peer.state === "connected");
+  const connected = peers.filter((peer) => peer.state === "connected");
+  const count = connected.length + 1;
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [pinned, setPinned] = useState<string | null>(null);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setSize({ width: entry.contentRect.width, height: entry.contentRect.height });
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const active =
+    pinned && (pinned === "local" || connected.some((peer) => peer.id === pinned)) ? pinned : null;
+  // One person alone on a tall phone screen fills the stage.
+  const solo = count === 1 && size.height > size.width;
+  const width = fitTiles(size.width, size.height, count);
+  const style = {
+    "--tile-w": solo ? "100%" : `${width}px`,
+    "--tile-h": solo ? "100%" : `${Math.floor((width * 9) / 16)}px`,
+  } as CSSProperties;
+  const togglePin = (id: string) =>
+    count > 1 ? () => setPinned(active === id ? null : id) : undefined;
+
   return (
-    <div className="grid content-start gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Meeting video grid">
+    <div
+      ref={ref}
+      className={active ? "mt-grid has-pin" : "mt-grid"}
+      style={style}
+      aria-label="Meeting video grid"
+    >
       <LocalVideo
         stream={media.stream}
         label={displayName.trim() || "You"}
-        subtitle={media.isScreenSharing ? "Screen share" : "Your device"}
         mirror={!media.isScreenSharing}
-        className="min-h-56 overflow-hidden rounded-2xl border border-white/10 shadow-lg shadow-black/20"
+        contain={media.isScreenSharing}
+        cameraOff={!media.videoEnabled && !media.isScreenSharing}
+        micOff={!media.stream || !media.audioEnabled}
+        pinned={active === "local"}
+        onTogglePin={togglePin("local")}
       />
-      {connectedPeers.map((peer) => (
+      {connected.map((peer) => (
         <LocalVideo
           key={peer.id}
           stream={peer.stream}
           label={peer.name}
-          subtitle="Connected participant"
           muted={false}
-          className="min-h-56"
+          pinned={active === peer.id}
+          onTogglePin={togglePin(peer.id)}
         />
       ))}
-      {connectedPeers.length === 0 ? (
-        <div className="relative flex aspect-video min-h-56 flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed bg-secondary/60 p-6 text-center">
-          <span className="absolute left-3 top-3 rounded-md border bg-background/85 px-2.5 py-1 text-xs font-medium text-foreground">
-            Remote participants
-          </span>
-          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-muted text-muted-foreground">
-            <MonitorUp className="h-7 w-7" />
-          </span>
-          <h2 className="mt-4 font-display text-lg font-semibold text-foreground">Waiting for peers</h2>
-          <p className="mt-2 max-w-xs text-sm leading-6 text-muted-foreground">
-            Share this room code. Peers using the same room and a compatible public tracker can discover one another.
-          </p>
-          <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
-            <RadioTower className="h-3.5 w-3.5" />
-            Distributed tracker rendezvous
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

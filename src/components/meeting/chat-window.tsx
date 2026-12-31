@@ -1,0 +1,441 @@
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
+import type { LocalMediaController } from "@/hooks/use-local-media";
+import type { MeshPeer } from "@/lib/signaling/webtorrent-mesh";
+import { cn } from "@/lib/utils";
+import { Fa } from "./fa";
+
+export interface ChatMessage {
+  id: string;
+  author: string;
+  body: string;
+  sentAt: string;
+  isRemote?: boolean;
+}
+
+export type ChatView = "chat" | "people";
+
+interface ChatWindowProps {
+  view: ChatView;
+  onViewChange: (view: ChatView) => void;
+  docked: boolean;
+  onDockedChange: (docked: boolean) => void;
+  dockWidth: number;
+  onDockWidthChange: (width: number) => void;
+  onClose: () => void;
+  onInvite: () => void;
+  inviteLabel: string;
+  messages: ChatMessage[];
+  onSend: (body: string) => void;
+  onClear: () => void;
+  displayName: string;
+  media: LocalMediaController;
+  peers: MeshPeer[];
+}
+
+const EMOJIS = [
+  "😀",
+  "😂",
+  "😍",
+  "😎",
+  "🤔",
+  "😢",
+  "👍",
+  "👎",
+  "👏",
+  "🙏",
+  "🎉",
+  "❤️",
+  "🔥",
+  "✅",
+  "👋",
+  "🚀",
+];
+
+export const clamp = (value: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, value));
+
+export function readWidth(key: string, fallback: number): number {
+  const stored = Number(globalThis.localStorage?.getItem(key));
+  return Number.isFinite(stored) && stored > 0 ? stored : fallback;
+}
+
+interface ResizerProps {
+  label: string;
+  width: number;
+  min: number;
+  max: number;
+  /** +1 when dragging right widens the panel, -1 when dragging left does. */
+  direction: 1 | -1;
+  onChange: (width: number) => void;
+  className: string;
+}
+
+function Resizer({ label, width, min, max, direction, onChange, className }: ResizerProps) {
+  const start = (event: PointerEvent<HTMLDivElement>) => {
+    const originX = event.clientX;
+    const originWidth = width;
+    const target = event.currentTarget;
+    target.setPointerCapture(event.pointerId);
+    target.onpointermove = (move) =>
+      onChange(clamp(originWidth + (move.clientX - originX) * direction, min, max));
+    target.onpointerup = target.onpointercancel = () => {
+      target.onpointermove = null;
+    };
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    onChange(clamp(width + (event.key === "ArrowRight" ? 20 : -20) * direction, min, max));
+  };
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={label}
+      aria-valuenow={width}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      tabIndex={0}
+      className={cn("mt-resizer", className)}
+      onPointerDown={start}
+      onKeyDown={onKeyDown}
+    />
+  );
+}
+
+export function ChatWindow(props: ChatWindowProps) {
+  const { view, docked, messages, peers, media } = props;
+  const [draft, setDraft] = useState("");
+  const [filter, setFilter] = useState("");
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [maximized, setMaximized] = useState(false);
+  const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
+  const [sidebarWidth, setSidebarWidth] = useState(() => readWidth("mt_sidebar_width", 300));
+  const windowRef = useRef<HTMLElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const connected = peers.filter((peer) => peer.state === "connected");
+
+  useEffect(() => {
+    globalThis.localStorage?.setItem("mt_sidebar_width", String(sidebarWidth));
+  }, [sidebarWidth]);
+
+  // Drop the size left by the browser's resize handle when the layout mode changes.
+  useLayoutEffect(() => {
+    windowRef.current?.style.removeProperty("width");
+    windowRef.current?.style.removeProperty("height");
+  }, [docked, maximized]);
+
+  useEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
+  }, [messages, view]);
+
+  const drag = (event: PointerEvent<HTMLElement>) => {
+    if (docked || maximized || (event.target as HTMLElement).closest("button")) return;
+    const box = windowRef.current?.getBoundingClientRect();
+    if (!box) return;
+    const dx = event.clientX - box.left;
+    const dy = event.clientY - box.top;
+    const target = event.currentTarget;
+    target.setPointerCapture(event.pointerId);
+    target.onpointermove = (move) =>
+      setPosition({
+        left: clamp(move.clientX - dx, 0, Math.max(0, window.innerWidth - box.width)),
+        top: clamp(move.clientY - dy, 0, Math.max(0, window.innerHeight - 60)),
+      });
+    target.onpointerup = target.onpointercancel = () => {
+      target.onpointermove = null;
+    };
+  };
+
+  const send = () => {
+    const body = draft.trim();
+    if (!body) return;
+    props.onSend(body);
+    setDraft("");
+    setEmojiOpen(false);
+  };
+
+  const save = () => {
+    const text = messages
+      .map((message) => `[${message.sentAt}] ${message.author}: ${message.body}`)
+      .join("\n");
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    link.download = "chat.txt";
+    link.click();
+    URL.revokeObjectURL(link.href);
+    setMenuOpen(false);
+  };
+
+  const people = [
+    {
+      id: "local",
+      name: `${props.displayName.trim() || "You"} (me)`,
+      mic: Boolean(media.stream) && media.audioEnabled,
+      cam: Boolean(media.stream) && (media.videoEnabled || media.isScreenSharing),
+      local: true,
+    },
+    ...connected.map((peer) => ({
+      id: peer.id,
+      name: peer.name,
+      mic: true,
+      cam: true,
+      local: false,
+    })),
+  ].filter((person) => person.name.toLowerCase().includes(filter.trim().toLowerCase()));
+
+  const style: CSSProperties & Record<string, string | number> = {
+    "--sidebar-w": `${sidebarWidth}px`,
+    "--dock-w": `${props.dockWidth}px`,
+    ...(!docked && !maximized && position
+      ? { left: position.left, top: position.top, transform: "none" }
+      : {}),
+  };
+
+  return (
+    <section
+      ref={windowRef}
+      className={cn("mt-msger", docked && "is-docked", maximized && "is-max", `view-${view}`)}
+      style={style}
+      aria-label="Chat and participants"
+    >
+      {docked ? (
+        <Resizer
+          label="Resize side panel"
+          className="mt-dock-resizer"
+          width={props.dockWidth}
+          min={280}
+          max={640}
+          direction={-1}
+          onChange={props.onDockWidthChange}
+        />
+      ) : null}
+
+      <aside className="mt-sidebar">
+        <header className="mt-msger-header" onPointerDown={drag}>
+          <h3>Participants ({connected.length + 1})</h3>
+          <button type="button" className="mt-invite" onClick={props.onInvite}>
+            <Fa icon="user-plus" /> {props.inviteLabel}
+          </button>
+          <button
+            type="button"
+            className="mt-narrow-only"
+            onClick={() => props.onViewChange("chat")}
+            aria-label="Back to chat"
+          >
+            <Fa icon="comments" />
+          </button>
+          <button
+            type="button"
+            className="mt-narrow-only"
+            onClick={props.onClose}
+            aria-label="Close panel"
+          >
+            <Fa icon="xmark" />
+          </button>
+        </header>
+        <span className="mt-label">Room chat</span>
+        <button type="button" className="mt-room-item" onClick={() => props.onViewChange("chat")}>
+          <span className="mt-person-avatar">
+            <Fa icon="comments" />
+          </span>
+          <span>
+            <strong>Room chat</strong>
+            <small>Message everyone</small>
+          </span>
+        </button>
+        <span className="mt-label">Participants</span>
+        <label className="mt-search">
+          <Fa icon="magnifying-glass" />
+          <input
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+            placeholder="Filter participants"
+          />
+        </label>
+        <ul>
+          {people.map((person) => (
+            <li key={person.id}>
+              <span className="mt-person-avatar">{[...person.name][0]?.toUpperCase()}</span>
+              <span className="mt-person-name">{person.name}</span>
+              {person.local ? (
+                <>
+                  <Fa
+                    icon={person.mic ? "microphone" : "microphone-slash"}
+                    className={cn(!person.mic && "is-off")}
+                  />
+                  <Fa
+                    icon={person.cam ? "video" : "video-slash"}
+                    className={cn(!person.cam && "is-off")}
+                  />
+                </>
+              ) : (
+                <small>connected</small>
+              )}
+            </li>
+          ))}
+        </ul>
+        {connected.length === 0 ? (
+          <p className="mt-hint">Share the invite link to add people.</p>
+        ) : null}
+      </aside>
+
+      <Resizer
+        label="Resize participants list"
+        className="mt-split-resizer"
+        width={sidebarWidth}
+        min={220}
+        max={480}
+        direction={1}
+        onChange={setSidebarWidth}
+      />
+
+      <div className="mt-chat">
+        <header className="mt-msger-header" onPointerDown={drag}>
+          <div>
+            <span className="mt-label">Chat</span>
+            <h3>Everyone</h3>
+          </div>
+          <button
+            type="button"
+            className="mt-narrow-only"
+            onClick={() => props.onViewChange("people")}
+            aria-label="Show participants"
+          >
+            <Fa icon="users" />
+          </button>
+          <button
+            type="button"
+            className="mt-wide-only"
+            onClick={() => {
+              setMaximized(false);
+              props.onDockedChange(!docked);
+            }}
+            aria-label={docked ? "Unpin chat" : "Pin chat to the side"}
+            aria-pressed={docked}
+          >
+            <Fa icon="map-pin" />
+          </button>
+          {!docked ? (
+            <button
+              type="button"
+              className="mt-wide-only"
+              onClick={() => setMaximized((value) => !value)}
+              aria-label={maximized ? "Restore chat size" : "Maximize chat"}
+            >
+              <Fa icon={maximized ? "window-restore" : "window-maximize"} />
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => setMenuOpen((value) => !value)}
+            aria-label="Chat options"
+            aria-expanded={menuOpen}
+          >
+            <Fa icon="ellipsis-vertical" />
+          </button>
+          <button type="button" onClick={props.onClose} aria-label="Close chat">
+            <Fa icon="xmark" />
+          </button>
+          {menuOpen ? (
+            <div className="mt-menu">
+              <button type="button" onClick={save} disabled={messages.length === 0}>
+                <Fa icon="floppy-disk" /> Save all messages
+              </button>
+              <button
+                type="button"
+                className="is-danger"
+                disabled={messages.length === 0}
+                onClick={() => {
+                  props.onClear();
+                  setMenuOpen(false);
+                }}
+              >
+                <Fa icon="trash" /> Clear all messages
+              </button>
+            </div>
+          ) : null}
+        </header>
+
+        <div ref={listRef} className="mt-messages" aria-live="polite">
+          {messages.length === 0 ? (
+            <div className="mt-empty">
+              <Fa icon="comments" />
+              <h5>Start Conversation</h5>
+              <p>There are no messages here yet. Start a conversation by sending a message.</p>
+            </div>
+          ) : (
+            messages.map((message) => (
+              <article key={message.id} className={message.isRemote ? "mt-msg" : "mt-msg is-mine"}>
+                <span className="mt-person-avatar">{[...message.author][0]?.toUpperCase()}</span>
+                <div className="mt-bubble">
+                  <div className="mt-msg-info">
+                    <strong>{message.author}</strong>
+                    <time>{message.sentAt}</time>
+                  </div>
+                  <p>{message.body}</p>
+                </div>
+              </article>
+            ))
+          )}
+        </div>
+
+        {emojiOpen ? (
+          <div className="mt-emojis">
+            {EMOJIS.map((emoji) => (
+              <button
+                key={emoji}
+                type="button"
+                onClick={() => setDraft((value) => (value + emoji).slice(0, 1000))}
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <div className="mt-composer">
+          <textarea
+            rows={1}
+            value={draft}
+            maxLength={1000}
+            placeholder="Write a message..."
+            aria-label="Chat message"
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                send();
+              }
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => setEmojiOpen((value) => !value)}
+            aria-label="Emoji"
+            aria-expanded={emojiOpen}
+          >
+            <Fa icon="face-smile" />
+          </button>
+          <button
+            type="button"
+            className="mt-send"
+            onClick={send}
+            disabled={!draft.trim()}
+            aria-label="Send message"
+          >
+            <Fa icon="paper-plane" />
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}

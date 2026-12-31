@@ -89,3 +89,7 @@ UI の情報設計を検討する際、以下のプロジェクトを参考に�
 - https://github.com/miroslavpejic85/mirotalksfu
 
 本プロジェクトは独立した実装です。上流プロジェクトのコードやアセットを取り込む場合は、それぞれのライセンスと帰属表示を確認してください。
+
+## UI
+
+画面構成は [MiroTalk P2P](https://github.com/miroslavpejic85/mirotalk) を参考にした独自実装です（本家のコードは含みません）。非公式プロジェクトです。

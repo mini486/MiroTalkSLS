@@ -1,27 +1,44 @@
-import { useEffect, useRef } from "react";
-import { VideoOff } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { Fa } from "./fa";
 
 interface LocalVideoProps {
   stream: MediaStream | null;
   label: string;
-  subtitle?: string;
   mirror?: boolean;
   muted?: boolean;
+  cameraOff?: boolean;
+  micOff?: boolean;
+  contain?: boolean;
+  pinned?: boolean;
+  onTogglePin?: (() => void) | undefined;
   className?: string;
 }
 
-export function LocalVideo({ stream, label, subtitle, mirror = false, muted = true, className }: LocalVideoProps) {
+export function LocalVideo({
+  stream,
+  label,
+  mirror = false,
+  muted = true,
+  cameraOff = false,
+  micOff = false,
+  contain = false,
+  pinned = false,
+  onTogglePin,
+  className,
+}: LocalVideoProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const tileRef = useRef<HTMLDivElement>(null);
+  const [flipped, setFlipped] = useState(false);
+  const showVideo = Boolean(stream) && !cameraOff;
 
   useEffect(() => {
-    if (videoRef.current) {
-      videoRef.current.srcObject = stream;
-    }
+    if (videoRef.current) videoRef.current.srcObject = stream;
   }, [stream]);
 
   return (
-    <div className={cn("relative aspect-video overflow-hidden rounded-xl border bg-secondary", className)}>
+    <div ref={tileRef} className={cn("mt-tile", pinned && "is-pinned", className)}>
+      {/* The video stays mounted when the camera is off so remote audio keeps playing. */}
       {stream ? (
         <video
           ref={videoRef}
@@ -29,24 +46,53 @@ export function LocalVideo({ stream, label, subtitle, mirror = false, muted = tr
           playsInline
           muted={muted}
           aria-label={`${label} video`}
-          className={cn("h-full w-full object-cover", mirror && "-scale-x-100")}
+          className={cn(
+            !showVideo && "is-hidden",
+            mirror !== flipped && "-scale-x-100",
+            contain && "!object-contain",
+          )}
         />
-      ) : (
-        <div className="flex h-full min-h-48 flex-col items-center justify-center gap-3 text-muted-foreground">
-          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-muted">
-            <VideoOff className="h-6 w-6" />
-          </span>
-          <p className="text-sm">Camera is off</p>
-        </div>
-      )}
-      <div className="absolute left-3 top-3 rounded-md border bg-background/85 px-2.5 py-1 text-xs font-medium text-foreground backdrop-blur">
-        {label}
-      </div>
-      {subtitle ? (
-        <div className="absolute bottom-3 left-3 rounded-md bg-background/85 px-2.5 py-1 text-xs text-muted-foreground backdrop-blur">
-          {subtitle}
+      ) : null}
+      {!showVideo ? (
+        <div className="mt-avatar" aria-label="Camera is off">
+          {[...label][0]?.toUpperCase() ?? "?"}
         </div>
       ) : null}
+      <div className="mt-tile-bar">
+        {onTogglePin ? (
+          <button
+            type="button"
+            onClick={onTogglePin}
+            aria-label={pinned ? "Unpin video" : "Pin video"}
+            aria-pressed={pinned}
+          >
+            <Fa icon="map-pin" />
+          </button>
+        ) : null}
+        <button
+          type="button"
+          onClick={() => setFlipped((value) => !value)}
+          aria-label="Mirror video"
+        >
+          <Fa icon="arrow-right-arrow-left" />
+        </button>
+        <button
+          type="button"
+          aria-label="Full screen"
+          onClick={() => {
+            if (document.fullscreenElement) void document.exitFullscreen();
+            else void tileRef.current?.requestFullscreen?.();
+          }}
+        >
+          <Fa icon="expand" />
+        </button>
+      </div>
+      {micOff ? (
+        <span className="mt-badge" title="Microphone off">
+          <Fa icon="microphone-slash" />
+        </span>
+      ) : null}
+      <span className="mt-name">{label}</span>
     </div>
   );
 }

@@ -32,6 +32,8 @@
  */
 
 @theme inline {
+  --font-sans: "Montserrat", system-ui, sans-serif;
+  --font-display: "Montserrat", system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -112,38 +114,38 @@
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
+  --background: #121214;
+  --foreground: #f2f2f5;
+  --card: #1f1f22;
+  --card-foreground: #f2f2f5;
   --popover: var(--card);
   --popover-foreground: var(--card-foreground);
-  --primary: oklch(0.86 0.22 130);
-  --primary-foreground: oklch(0.18 0.025 145);
-  --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.78 0.19 130);
+  --primary: #4678f9;
+  --primary-foreground: #ffffff;
+  --secondary: #333338;
+  --secondary-foreground: #f2f2f5;
+  --muted: #333338;
+  --muted-foreground: #a6a6ae;
+  --accent: #3d3d42;
+  --accent-foreground: #ffffff;
+  --destructive: #ff4b4b;
+  --destructive-foreground: #ffffff;
+  --border: rgb(255 255 255 / 12%);
+  --input: rgb(255 255 255 / 16%);
+  --ring: #8aa9ff;
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.208 0.042 265.755);
+  --sidebar: #1f1f22;
   --sidebar-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-primary: oklch(0.86 0.22 130);
+  --sidebar-primary: #4678f9;
   --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.279 0.041 260.031);
+  --sidebar-accent: #333338;
   --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
   --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.551 0.027 264.364);
+  --sidebar-ring: #8aa9ff;
 }
 
 @layer base {
@@ -158,23 +160,7 @@
 }
 
 @layer components {
-  .landing-grid::before {
-    content: "";
-    position: absolute;
-    inset: 0 auto auto 4%;
-    width: min(42rem, 80vw);
-    height: 32rem;
-    pointer-events: none;
-    background: radial-gradient(ellipse at center, oklch(0.86 0.22 130 / 9%), transparent 68%);
-    filter: blur(18px);
-    z-index: -1;
-  }
-
-  .landing-grid > * {
-    min-width: 0;
-  }
-
   ::selection {
-    background: oklch(0.86 0.22 130 / 30%);
+    background: rgb(70 120 249 / 40%);
   }
 }
