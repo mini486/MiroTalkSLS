@@ -93,7 +93,7 @@ export function LandingPage() {
             </p>
             <div className="mt-8 flex flex-wrap gap-3 text-sm text-muted-foreground">
               <span className="inline-flex items-center gap-2">
-                <Check className="h-4 w-4 text-primary" /> No media relay
+                <Check className="h-4 w-4 text-primary" /> No media upload
               </span>
               <span className="inline-flex items-center gap-2">
                 <Check className="h-4 w-4 text-primary" /> No account required
@@ -109,11 +109,11 @@ export function LandingPage() {
               </div>
               <div className="rounded-xl border bg-card p-4">
                 <p className="font-display text-2xl font-semibold text-foreground">3</p>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">signaling adapters</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">planned transports</p>
               </div>
               <div className="rounded-xl border bg-card p-4">
                 <p className="font-display text-2xl font-semibold text-primary">P2P</p>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">media path</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">connection goal</p>
               </div>
             </div>
           </div>
@@ -124,7 +124,7 @@ export function LandingPage() {
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <p className="text-xs font-medium uppercase tracking-[0.18em] text-primary">Start here</p>
-                  <h2 className="mt-2 font-display text-2xl font-semibold text-foreground">Your next room</h2>
+                  <h2 className="mt-2 font-display text-2xl font-semibold text-foreground">Start a room</h2>
                 </div>
                 <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <Video className="h-5 w-5" />
