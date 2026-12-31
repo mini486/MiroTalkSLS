@@ -2,12 +2,12 @@
   "id": "/",
   "name": "MiroTalkSLS",
   "short_name": "MiroTalkSLS",
-  "description": "Browser-to-browser peer-to-peer meetings.",
+  "description": "SLS browser meetings.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#050806",
+  "background_color": "#101827",
+  "theme_color": "#101827",
   "icons": [
     {
       "src": "/mirotalk-sls-logo.png",
