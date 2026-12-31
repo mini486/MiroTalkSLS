@@ -87,9 +87,7 @@ export function LandingPage() {
               <span className="text-primary">Stay in control.</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-8 text-muted-foreground">
-              A focused meeting space for browser-to-browser conversations. Your audio and video stay
-              peer-to-peer; rendezvous services are configurable, visible, and never mistaken for media
-              servers.
+              A browser-to-browser meeting space using public WebTorrent trackers for distributed rendezvous and WebRTC for direct peer media and chat. No application-operated signaling or media server is required.
             </p>
             <div className="mt-8 flex flex-wrap gap-3 text-sm text-muted-foreground">
               <span className="inline-flex items-center gap-2">
@@ -191,8 +189,7 @@ export function LandingPage() {
                 </div>
                 <h3 className="mt-8 font-display text-xl font-semibold">Rendezvous</h3>
                 <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                  Choose WebTorrent trackers, Nostr relays, or MQTT-over-WebSocket brokers as future signaling
-                  transports.
+                  WebTorrent WebSocket trackers exchange SDP offers and answers. Nostr relays and MQTT-over-WebSocket adapters are planned next.
                 </p>
               </article>
               <article className="rounded-2xl border bg-background p-6">
