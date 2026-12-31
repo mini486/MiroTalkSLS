@@ -26,7 +26,7 @@ export function LocalVideo({ stream, label, subtitle, mirror = false, muted = tr
           ref={videoRef}
           autoPlay
           playsInline
-          muted
+          muted={muted}
           aria-label={`${label} video`}
           className={cn("h-full w-full object-cover", mirror && "-scale-x-100")}
         />
