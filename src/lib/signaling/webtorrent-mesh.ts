@@ -29,11 +29,23 @@ interface PeerEntry {
   name: string;
   stream: MediaStream;
   announcedOfferId?: string;
+  chatWindowStartedAt: number;
+  chatMessagesInWindow: number;
+  seenMessageIds: Set<string>;
 }
 
 const TRACKER_ANNOUNCE_INTERVAL = 30_000;
 const MAX_TRACKER_OFFERS = 3;
+const MAX_PEERS = 5;
+const MAX_CHAT_MESSAGES_PER_WINDOW = 12;
+const CHAT_RATE_WINDOW_MS = 10_000;
+const MAX_SEEN_CHAT_IDS = 200;
+const MAX_DATA_CHANNEL_BUFFERED_AMOUNT = 256 * 1024;
 const ICE_GATHERING_TIMEOUT = 12_000;
+
+export function canAcceptPeer(peerCount: number, pendingOfferCount: number): boolean {
+  return peerCount + pendingOfferCount < MAX_PEERS;
+}
 
 function randomBytes(length: number): Uint8Array {
   const bytes = new Uint8Array(length);
@@ -142,17 +154,24 @@ export class WebTorrentMesh {
   }
 
   sendChat(body: string): void {
+    const normalizedBody = body.trim().slice(0, 1000);
+    if (!normalizedBody) return;
     const message = {
       type: "chat",
       id: crypto.randomUUID(),
       peerId: toHex(this.peerId),
       author: this.displayName,
-      body: body.slice(0, 1000),
+      body: normalizedBody,
       sentAt: new Date().toISOString(),
     };
     const encoded = JSON.stringify(message);
     for (const peer of this.peers.values()) {
-      if (peer.channel?.readyState === "open") peer.channel.send(encoded);
+      if (
+        peer.channel?.readyState === "open" &&
+        peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT
+      ) {
+        peer.channel.send(encoded);
+      }
     }
   }
 
@@ -257,7 +276,9 @@ export class WebTorrentMesh {
   private async createOffers(): Promise<Array<{ offer: RTCSessionDescriptionInit; offer_id: string }>> {
     if (this.stopped) return [];
     const offers: Array<{ offer: RTCSessionDescriptionInit; offer_id: string }> = [];
-    const availableSlots = Math.max(0, 5 - this.peers.size - this.pendingOffers.size);
+    const availableSlots = canAcceptPeer(this.peers.size, this.pendingOffers.size)
+      ? MAX_PEERS - this.peers.size - this.pendingOffers.size
+      : 0;
     const count = Math.min(MAX_TRACKER_OFFERS, availableSlots);
     for (let index = 0; index < count; index += 1) {
         if (this.stopped) break;
@@ -331,7 +352,7 @@ export class WebTorrentMesh {
     }
 
     if (data["offer"] && data["offer_id"]) {
-      if (this.peers.has(remoteId)) return;
+      if (this.peers.has(remoteId) || !canAcceptPeer(this.peers.size, this.pendingOffers.size)) return;
       const offerIdBytes = fromBinary(data["offer_id"]);
       if (!offerIdBytes) return;
       const entry = this.createPeerEntry(remoteId);
@@ -370,6 +391,9 @@ export class WebTorrentMesh {
       channel: null,
       name: "Connecting peer",
       stream: new MediaStream(),
+      chatWindowStartedAt: Date.now(),
+      chatMessagesInWindow: 0,
+      seenMessageIds: new Set<string>(),
     };
     this.localStream?.getTracks().forEach((track) => pc.addTrack(track, this.localStream as MediaStream));
     pc.ontrack = (event) => {
@@ -402,23 +426,41 @@ export class WebTorrentMesh {
       const data = safeJson(event.data);
       if (!data || typeof data["type"] !== "string") return;
       if (data["type"] === "hello") {
-        if (typeof data["name"] === "string") entry.name = data["name"].slice(0, 48);
+        if (typeof data["name"] === "string") entry.name = data["name"].trim().slice(0, 48) || "Guest";
         this.publishPeer(entry);
       } else if (data["type"] === "chat") {
+        const id = data["id"];
+        const author = data["author"];
+        const body = data["body"];
+        const sentAt = data["sentAt"];
         if (
-          typeof data["id"] === "string" &&
-          typeof data["author"] === "string" &&
-          typeof data["body"] === "string" &&
-          typeof data["sentAt"] === "string"
-        ) {
-          this.callbacks.onMessage({
-            id: data["id"],
-            peerId: entry.id,
-            author: data["author"].slice(0, 48),
-            body: data["body"].slice(0, 1000),
-            sentAt: new Date(data["sentAt"]).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-          });
+          typeof id !== "string" || id.length === 0 || id.length > 128 ||
+          typeof author !== "string" || author.length === 0 || author.length > 48 ||
+          typeof body !== "string" || body.trim().length === 0 || body.length > 1000 ||
+          typeof sentAt !== "string" || !Number.isFinite(Date.parse(sentAt)) ||
+          entry.seenMessageIds.has(id)
+        ) return;
+
+        const now = Date.now();
+        if (now - entry.chatWindowStartedAt >= CHAT_RATE_WINDOW_MS) {
+          entry.chatWindowStartedAt = now;
+          entry.chatMessagesInWindow = 0;
         }
+        if (entry.chatMessagesInWindow >= MAX_CHAT_MESSAGES_PER_WINDOW) return;
+        entry.chatMessagesInWindow += 1;
+        entry.seenMessageIds.add(id);
+        if (entry.seenMessageIds.size > MAX_SEEN_CHAT_IDS) {
+          const oldestId = entry.seenMessageIds.values().next().value;
+          if (oldestId) entry.seenMessageIds.delete(oldestId);
+        }
+
+        this.callbacks.onMessage({
+          id,
+          peerId: entry.id,
+          author: author.trim().slice(0, 48),
+          body,
+          sentAt: new Date(sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        });
       } else if (data["type"] === "leave") {
         this.removePeer(entry.id);
       }
