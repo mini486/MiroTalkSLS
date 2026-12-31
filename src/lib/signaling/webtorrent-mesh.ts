@@ -194,7 +194,7 @@ export class WebTorrentMesh {
     this.sockets.set(endpoint, socket);
     socket.onopen = () => {
       if (this.stopped) return;
-      this.callbacks.onStatus("Connected to tracker transport; announcing room…");
+      this.callbacks.onStatus(`WebTorrent tracker connected: ${endpoint}`);
       void this.announce(endpoint);
     };
     socket.onmessage = (event: MessageEvent<unknown>) => {
@@ -248,6 +248,7 @@ export class WebTorrentMesh {
         numwant: offers.length,
         offers,
       }));
+      this.announcedEndpoints.add(endpoint);
     } catch (error) {
       this.callbacks.onStatus(error instanceof Error ? error.message : "Could not create WebRTC offers.");
     }
@@ -255,9 +256,10 @@ export class WebTorrentMesh {
 
   private async createOffers(): Promise<Array<{ offer: RTCSessionDescriptionInit; offer_id: string }>> {
     if (this.stopped) return [];
-      const offers: Array<{ offer: RTCSessionDescriptionInit; offer_id: string }> = [];
-      const count = Math.min(MAX_TRACKER_OFFERS, Math.max(1, 5 - this.peers.size));
-      for (let index = 0; index < count; index += 1) {
+    const offers: Array<{ offer: RTCSessionDescriptionInit; offer_id: string }> = [];
+    const availableSlots = Math.max(0, 5 - this.peers.size - this.pendingOffers.size);
+    const count = Math.min(MAX_TRACKER_OFFERS, availableSlots);
+    for (let index = 0; index < count; index += 1) {
         if (this.stopped) break;
         const offerIdBytes = randomBytes(20);
         const offerId = toBinary(offerIdBytes);
@@ -289,7 +291,7 @@ export class WebTorrentMesh {
           entry.pc.close();
           if (error instanceof Error) this.callbacks.onStatus(error.message);
         }
-      }
+    }
     return offers;
   }
 
@@ -304,7 +306,15 @@ export class WebTorrentMesh {
       if (!offerIdBytes) return;
       const offerId = toHex(offerIdBytes);
       const entry = this.pendingOffers.get(offerId);
-      if (!entry || this.peers.has(remoteId)) return;
+      if (!entry) return;
+      if (this.peers.has(remoteId)) {
+        this.pendingOffers.delete(offerId);
+        const duplicateTimer = this.pendingOfferTimers.get(offerId);
+        if (duplicateTimer) clearTimeout(duplicateTimer);
+        this.pendingOfferTimers.delete(offerId);
+        entry.pc.close();
+        return;
+      }
       this.pendingOffers.delete(offerId);
       const pendingTimer = this.pendingOfferTimers.get(offerId);
       if (pendingTimer) clearTimeout(pendingTimer);
