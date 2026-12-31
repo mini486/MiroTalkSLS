@@ -59,7 +59,16 @@ Supabase を使う場合のみ、Render の Environment に次の値を設定し
 
 これらはブラウザに公開される設定値です。秘密鍵や service-role キーを設定しないでください。
 
-## 現在のシグナリング実装\n\n- WebTorrent tracker へ WebSocket 接続し、ルームコードの SHA-1 を info_hash として announce します。\n- 20 バイトのランダム peer_id / offer_id を使用し、SDP offer / answer を tracker 経由で交換します。\n- ICE gathering 完了後の SDP を送るため、トリクル ICE は現時点で使用しません。\n- 複数の tracker URL を設定すると各 tracker に独立して announce し、失敗した接続は再接続を試みます。\n- 接続確立後の音声・映像とチャットは WebRTC peer connection / DataChannel を通じてブラウザ間で直接送ります。\n- Nostr と MQTT は設定画面に表示されますが、通信処理は未実装です。\n\n## ネットワークとプライバシー
+## 現在のシグナリング実装
+
+- WebTorrent tracker へ WebSocket 接続し、ルームコードの SHA-1 を info_hash として announce します。
+- 20 バイトのランダム peer_id / offer_id を使用し、SDP offer / answer を tracker 経由で交換します。
+- ICE gathering 完了後の SDP を送るため、トリクル ICE は現時点で使用しません。
+- 複数の tracker URL を設定すると各 tracker に独立して announce し、失敗した接続は再接続を試みます。
+- 接続確立後の音声・映像とチャットは WebRTC peer connection / DataChannel を通じてブラウザ間で直接送ります。
+- Nostr と MQTT は設定画面に表示されますが、通信処理は未実装です。
+
+## ネットワークとプライバシー
 
 - 公開トラッカーは待ち合わせ・シグナリング用途であり、メディア中継サーバーではありません。
 - NAT やファイアウォールの状況によっては、ブラウザ同士の直接接続に失敗することがあります。
