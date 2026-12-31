@@ -8,6 +8,7 @@ export interface ChatMessage {
   author: string;
   body: string;
   sentAt: string;
+  isRemote?: boolean;
 }
 
 interface ChatPanelProps {
@@ -31,9 +32,9 @@ export function ChatPanel({ messages, onSend }: ChatPanelProps) {
       <div className="border-b px-4 py-3">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-display text-sm font-semibold">Room chat</h2>
-          <span className="rounded-full bg-warning/15 px-2 py-1 text-[11px] font-medium text-warning">Local only</span>
+          <span className="rounded-full bg-warning/15 px-2 py-1 text-[11px] font-medium text-warning">P2P</span>
         </div>
-        <p className="mt-1 text-xs leading-5 text-muted-foreground">Messages stay in this tab and are not delivered to remote peers.</p>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">Messages are sent directly to connected peers over WebRTC data channels.</p>
       </div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4" aria-live="polite">
         {messages.length === 0 ? (
@@ -41,8 +42,8 @@ export function ChatPanel({ messages, onSend }: ChatPanelProps) {
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
               <MessageCircle className="h-5 w-5" />
             </span>
-            <p className="mt-4 text-sm font-medium text-foreground">No local messages yet</p>
-            <p className="mt-2 max-w-56 text-xs leading-5 text-muted-foreground">Type below to test the chat interface. Nothing is persisted or sent.</p>
+            <p className="mt-4 text-sm font-medium text-foreground">No messages yet</p>
+            <p className="mt-2 max-w-56 text-xs leading-5 text-muted-foreground">Messages are exchanged directly between connected browsers.</p>
           </div>
         ) : (
           messages.map((message) => (
@@ -52,7 +53,7 @@ export function ChatPanel({ messages, onSend }: ChatPanelProps) {
                 <time className="text-muted-foreground">{message.sentAt}</time>
               </div>
               <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-foreground">{message.body}</p>
-              <p className="mt-2 text-[11px] text-muted-foreground">Local demo message</p>
+              <p className="mt-2 text-[11px] text-muted-foreground">{message.isRemote ? 'Received over P2P' : 'Sent over P2P'}</p>
             </article>
           ))
         )}
@@ -61,12 +62,12 @@ export function ChatPanel({ messages, onSend }: ChatPanelProps) {
         <Input
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder="Write a local message"
-          aria-label="Local chat message"
+          placeholder="Write a message"
+          aria-label="Chat message"
           maxLength={1000}
           className="bg-background"
         />
-        <Button type="submit" size="icon" aria-label="Send local message" disabled={!draft.trim()}>
+        <Button type="submit" size="icon" aria-label="Send message" disabled={!draft.trim()}>
           <Send className="h-4 w-4" />
         </Button>
       </form>
