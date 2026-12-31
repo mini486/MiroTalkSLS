@@ -154,8 +154,8 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   const statusLooksConnected = connectedCount > 0;
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <header className="border-b bg-card">
+    <div className="flex min-h-screen flex-col bg-background selection:bg-primary/25">
+      <header className="sticky top-0 z-30 border-b bg-card/90 shadow-sm shadow-black/10 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-4">
             <Link to="/" aria-label="Leave room and return home" onClick={leaveRoom}>
@@ -191,9 +191,9 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
       </header>
 
       <main className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col lg:flex-row">
-        <section className="min-w-0 flex-1 p-3 sm:p-5">
+        <section className="min-w-0 flex-1 p-3 sm:p-5 lg:p-6">
           <div className={cn(
-            "mb-4 flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between",
+            "mb-5 flex flex-col gap-3 rounded-2xl border p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between",
             statusLooksConnected ? "border-primary/30 bg-primary/5" : "border-warning/30 bg-warning/10",
           )}>
             <div className="flex items-start gap-3">
@@ -218,7 +218,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
 
         <aside
           className={cn(
-            "h-[430px] w-full shrink-0 flex-col border-t bg-card lg:h-auto lg:w-80 lg:border-l lg:border-t-0",
+            "h-[430px] w-full shrink-0 flex-col border-t bg-card shadow-xl shadow-black/10 lg:sticky lg:top-[69px] lg:h-[calc(100vh-69px)] lg:w-80 lg:border-l lg:border-t-0",
             panelOpen ? "flex" : "hidden",
           )}
           aria-label="Meeting side panel"
@@ -248,8 +248,8 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         </aside>
       </main>
 
-      <footer className="sticky bottom-0 z-20 border-t bg-card/95 px-3 py-3 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-2">
+      <footer className="sticky bottom-0 z-20 border-t bg-card/90 px-3 py-3 shadow-[0_-12px_35px_-24px_rgba(0,0,0,0.8)] backdrop-blur-xl">
+        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-2 rounded-2xl border bg-background/70 p-2 shadow-lg shadow-black/20">
           <Button
             variant={media.audioEnabled ? "secondary" : "destructive"}
             size="icon"
