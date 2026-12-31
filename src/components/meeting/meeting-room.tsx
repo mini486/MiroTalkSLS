@@ -1,0 +1,282 @@
+import { useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import {
+  Activity,
+  Camera,
+  CameraOff,
+  Copy,
+  LogOut,
+  MessageCircle,
+  Mic,
+  MicOff,
+  MonitorUp,
+  MoreHorizontal,
+  Settings2,
+  Users,
+  WifiOff,
+} from "lucide-react";
+import { Brand } from "@/components/brand";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useLocalMedia } from "@/hooks/use-local-media";
+import { createDefaultSettings, type AppSettings } from "@/lib/settings";
+import { normalizeRoomCode } from "@/lib/room-code";
+import { cn } from "@/lib/utils";
+import { ChatPanel, type ChatMessage } from "./chat-panel";
+import { ParticipantsPanel } from "./participants-panel";
+import { PreCall } from "./pre-call";
+import { SettingsDialog, type SettingsTab } from "./settings-dialog";
+import { VideoGrid } from "./video-grid";
+
+type SidePanel = "chat" | "participants";
+
+export function MeetingRoom({ roomId }: { roomId: string }) {
+  const navigate = useNavigate();
+  const media = useLocalMedia();
+  const roomCode = normalizeRoomCode(roomId);
+  const [stage, setStage] = useState<"precall" | "meeting">("precall");
+  const [displayName, setDisplayName] = useState("Guest");
+  const [settings, setSettings] = useState<AppSettings>(() => createDefaultSettings());
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("signaling");
+  const [sidePanel, setSidePanel] = useState<SidePanel>("chat");
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [copied, setCopied] = useState(false);
+
+  const openSettings = (tab: SettingsTab) => {
+    setSettingsTab(tab);
+    setSettingsOpen(true);
+  };
+
+  const leaveRoom = () => {
+    media.stopPreview();
+    void navigate({ to: "/" });
+  };
+
+  const copyInvite = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  const sendMessage = (body: string) => {
+    const message: ChatMessage = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      author: displayName.trim() || "You",
+      body,
+      sentAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    };
+    setMessages((current) => [...current, message]);
+  };
+
+  const saveSettings = (next: AppSettings) => {
+    setSettings(next);
+    setSettingsOpen(false);
+  };
+
+  if (stage === "precall") {
+    return (
+      <>
+        <PreCall
+          roomCode={roomCode}
+          displayName={displayName}
+          onDisplayNameChange={setDisplayName}
+          media={media}
+          onJoin={() => setStage("meeting")}
+          onOpenSettings={openSettings}
+        />
+        <SettingsDialog
+          open={settingsOpen}
+          onOpenChange={setSettingsOpen}
+          initialTab={settingsTab}
+          settings={settings}
+          onSave={saveSettings}
+          media={media}
+          roomCode={roomCode}
+        />
+      </>
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col bg-background">
+      <header className="border-b bg-card">
+        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-4">
+            <Link to="/" aria-label="Leave room and return home" onClick={media.stopPreview}>
+              <Brand />
+            </Link>
+            <span className="hidden h-6 w-px bg-border sm:block" />
+            <div className="hidden min-w-0 sm:block">
+              <p className="text-xs text-muted-foreground">Room</p>
+              <p className="truncate font-mono text-sm text-foreground">{roomCode}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1 sm:gap-2">
+            <span className="hidden items-center gap-2 rounded-full bg-warning/10 px-3 py-1.5 text-xs font-medium text-warning md:flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-warning" />
+              Local demo
+            </span>
+            <Button variant="ghost" size="sm" onClick={() => void copyInvite()}>
+              <Copy className="h-4 w-4" />
+              <span className="hidden sm:inline">{copied ? "Copied" : "Copy invite"}</span>
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => openSettings("diagnostics")}>
+              <Activity className="h-4 w-4" />
+              <span className="hidden sm:inline">Diagnostics</span>
+            </Button>
+            <Button variant="ghost" size="icon" onClick={() => openSettings("signaling")} aria-label="Open meeting settings">
+              <MoreHorizontal className="h-5 w-5" />
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col lg:flex-row">
+        <section className="min-w-0 flex-1 p-3 sm:p-5">
+          <div className="mb-4 flex flex-col gap-3 rounded-xl border border-warning/30 bg-warning/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <WifiOff className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
+              <div>
+                <p className="text-sm font-medium text-foreground">Remote signaling is not connected</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  You are viewing local media only. The second tile is a layout placeholder, not a live participant.
+                </p>
+              </div>
+            </div>
+            <Button variant="ghost" size="sm" className="shrink-0 self-start sm:self-center" onClick={() => openSettings("signaling")}>
+              Review signaling
+            </Button>
+          </div>
+          <VideoGrid media={media} displayName={displayName} />
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-primary" /> Local preview active</span>
+            <span>Audio/video: peer-to-peer by design</span>
+            <span>Chat: memory only</span>
+          </div>
+        </section>
+
+        <aside
+          className={cn(
+            "h-[430px] w-full shrink-0 flex-col border-t bg-card lg:h-auto lg:w-80 lg:border-l lg:border-t-0",
+            panelOpen ? "flex" : "hidden",
+          )}
+          aria-label="Meeting side panel"
+        >
+          <Tabs
+            value={sidePanel}
+            onValueChange={(value) => {
+              if (value === "chat" || value === "participants") setSidePanel(value);
+            }}
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            <TabsList className="mx-4 mt-4 grid h-10 grid-cols-2 bg-secondary">
+              <TabsTrigger value="chat" className="data-[state=active]:bg-background">
+                <MessageCircle className="h-4 w-4" /> Chat
+              </TabsTrigger>
+              <TabsTrigger value="participants" className="data-[state=active]:bg-background">
+                <Users className="h-4 w-4" /> People
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="chat" className="mt-4 min-h-0 flex-1 data-[state=inactive]:hidden">
+              <ChatPanel messages={messages} onSend={sendMessage} />
+            </TabsContent>
+            <TabsContent value="participants" className="mt-4 min-h-0 flex-1 data-[state=inactive]:hidden">
+              <ParticipantsPanel displayName={displayName} media={media} />
+            </TabsContent>
+          </Tabs>
+        </aside>
+      </main>
+
+      <footer className="sticky bottom-0 z-20 border-t bg-card/95 px-3 py-3 backdrop-blur">
+        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-2">
+          <Button
+            variant={media.audioEnabled ? "secondary" : "destructive"}
+            size="icon"
+            className="h-11 w-11 rounded-full"
+            onClick={media.toggleAudio}
+            aria-label={media.audioEnabled ? "Mute microphone" : "Unmute microphone"}
+            aria-pressed={media.audioEnabled}
+          >
+            {media.audioEnabled ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
+          </Button>
+          <Button
+            variant={media.videoEnabled ? "secondary" : "destructive"}
+            size="icon"
+            className="h-11 w-11 rounded-full"
+            onClick={media.toggleVideo}
+            disabled={media.isScreenSharing}
+            aria-label={media.videoEnabled ? "Turn camera off" : "Turn camera on"}
+            aria-pressed={media.videoEnabled}
+          >
+            {media.videoEnabled ? <Camera className="h-5 w-5" /> : <CameraOff className="h-5 w-5" />}
+          </Button>
+          <Button
+            variant={media.isScreenSharing ? "default" : "secondary"}
+            size="icon"
+            className="h-11 w-11 rounded-full"
+            onClick={() => void media.startScreenShare()}
+            disabled={media.isStarting}
+            aria-label={media.isScreenSharing ? "Stop screen share" : "Start screen share"}
+            aria-pressed={media.isScreenSharing}
+          >
+            <MonitorUp className="h-5 w-5" />
+          </Button>
+          <span className="mx-1 hidden h-6 w-px bg-border sm:block" />
+          <Button
+            variant={sidePanel === "chat" && panelOpen ? "default" : "secondary"}
+            size="icon"
+            className="h-11 w-11 rounded-full"
+            onClick={() => {
+              setSidePanel("chat");
+              setPanelOpen((current) => (sidePanel === "chat" ? !current : true));
+            }}
+            aria-label="Toggle chat panel"
+          >
+            <MessageCircle className="h-5 w-5" />
+          </Button>
+          <Button
+            variant={sidePanel === "participants" && panelOpen ? "default" : "secondary"}
+            size="icon"
+            className="h-11 w-11 rounded-full"
+            onClick={() => {
+              setSidePanel("participants");
+              setPanelOpen((current) => (sidePanel === "participants" ? !current : true));
+            }}
+            aria-label="Toggle participants panel"
+          >
+            <Users className="h-5 w-5" />
+          </Button>
+          <Button
+            variant="secondary"
+            size="icon"
+            className="h-11 w-11 rounded-full"
+            onClick={() => openSettings("signaling")}
+            aria-label="Open settings"
+          >
+            <Settings2 className="h-5 w-5" />
+          </Button>
+          <Button variant="destructive" className="ml-1 h-11 rounded-full px-4" onClick={leaveRoom}>
+            <LogOut className="h-4 w-4" />
+            Leave
+          </Button>
+        </div>
+      </footer>
+
+      <SettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        initialTab={settingsTab}
+        settings={settings}
+        onSave={saveSettings}
+        media={media}
+        roomCode={roomCode}
+      />
+    </div>
+  );
+}

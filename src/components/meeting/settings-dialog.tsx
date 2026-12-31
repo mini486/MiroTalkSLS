@@ -1,0 +1,364 @@
+import { useEffect, useState } from "react";
+import {
+  Activity,
+  CheckCircle2,
+  CircleAlert,
+  Database,
+  Globe2,
+  LoaderCircle,
+  RadioTower,
+  RotateCcw,
+  ServerCog,
+  ShieldCheck,
+  Wifi,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { isSupabaseConfigured } from "@/lib/supabase";
+import {
+  isSignalingKind,
+  isWebSocketEndpoint,
+  parseEndpointList,
+  signalingAdapterNames,
+} from "@/lib/signaling/defaults";
+import { createSignalingAdapter } from "@/lib/signaling/adapters";
+import type { EndpointProbeResult, SignalingKind } from "@/lib/signaling/types";
+import { createDefaultSettings, type AppSettings } from "@/lib/settings";
+import { hasTurnServer, parseIceServers, stringifyIceServers } from "@/lib/webrtc/config";
+import type { LocalMediaController } from "@/hooks/use-local-media";
+
+export type SettingsTab = "signaling" | "webrtc" | "diagnostics";
+
+interface SettingsDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  initialTab: SettingsTab;
+  settings: AppSettings;
+  onSave: (settings: AppSettings) => void;
+  media: LocalMediaController;
+  roomCode: string;
+}
+
+interface SettingsDraft {
+  adapter: SignalingKind;
+  endpointTexts: Record<SignalingKind, string>;
+  iceText: string;
+  iceTransportPolicy: "all" | "relay";
+}
+
+function createDraft(settings: AppSettings): SettingsDraft {
+  return {
+    adapter: settings.signaling.adapter,
+    endpointTexts: {
+      webtorrent: settings.signaling.endpoints.webtorrent.join("\n"),
+      nostr: settings.signaling.endpoints.nostr.join("\n"),
+      mqtt: settings.signaling.endpoints.mqtt.join("\n"),
+    },
+    iceText: stringifyIceServers(settings.webrtc.iceServers),
+    iceTransportPolicy: settings.webrtc.iceTransportPolicy,
+  };
+}
+
+export function SettingsDialog({
+  open,
+  onOpenChange,
+  initialTab,
+  settings,
+  onSave,
+  media,
+  roomCode,
+}: SettingsDialogProps) {
+  const [tab, setTab] = useState<SettingsTab>(initialTab);
+  const [draft, setDraft] = useState<SettingsDraft>(() => createDraft(settings));
+  const [error, setError] = useState<string | null>(null);
+  const [probeResults, setProbeResults] = useState<EndpointProbeResult[]>([]);
+  const [probing, setProbing] = useState(false);
+  const [browserDiagnostics, setBrowserDiagnostics] = useState({
+    webRtc: false,
+    mediaDevices: false,
+    webSocket: false,
+    online: false,
+    supabase: false,
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    setDraft(createDraft(settings));
+    setTab(initialTab);
+    setError(null);
+    setProbeResults([]);
+  }, [initialTab, open, settings]);
+
+  useEffect(() => {
+    if (!open || tab !== "diagnostics") return;
+    setBrowserDiagnostics({
+      webRtc: typeof RTCPeerConnection !== "undefined",
+      mediaDevices: typeof navigator !== "undefined" && Boolean(navigator.mediaDevices),
+      webSocket: typeof WebSocket !== "undefined",
+      online: typeof navigator === "undefined" ? false : navigator.onLine,
+      supabase: isSupabaseConfigured(),
+    });
+  }, [open, tab]);
+
+  const save = () => {
+    try {
+      const endpoints = {
+        webtorrent: parseEndpointList(draft.endpointTexts.webtorrent),
+        nostr: parseEndpointList(draft.endpointTexts.nostr),
+        mqtt: parseEndpointList(draft.endpointTexts.mqtt),
+      };
+      const selectedEndpoints = endpoints[draft.adapter];
+      if (selectedEndpoints.length === 0) {
+        throw new Error("Add at least one endpoint for the selected adapter.");
+      }
+      if (selectedEndpoints.some((endpoint) => !isWebSocketEndpoint(endpoint))) {
+        throw new Error("Every selected adapter endpoint must use ws:// or wss://.");
+      }
+      const iceServers = parseIceServers(draft.iceText);
+      onSave({
+        signaling: { adapter: draft.adapter, endpoints },
+        webrtc: { iceServers, iceTransportPolicy: draft.iceTransportPolicy },
+      });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Settings could not be saved.");
+    }
+  };
+
+  const probeEndpoints = async () => {
+    const endpoints = parseEndpointList(draft.endpointTexts[draft.adapter] ?? "");
+    if (endpoints.length === 0) {
+      setError("Add at least one endpoint before running a probe.");
+      return;
+    }
+    setError(null);
+    setProbing(true);
+    setProbeResults([]);
+    try {
+      const adapter = createSignalingAdapter(draft.adapter);
+      const results = await Promise.all(endpoints.map((endpoint) => adapter.probe(endpoint)));
+      setProbeResults(results);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "The endpoint probe failed.");
+    } finally {
+      setProbing(false);
+    }
+  };
+
+  const reset = () => {
+    setDraft(createDraft(createDefaultSettings()));
+    setError(null);
+    setProbeResults([]);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto border-border bg-card text-card-foreground">
+        <DialogHeader>
+          <DialogTitle className="font-display text-xl">Meeting settings</DialogTitle>
+          <DialogDescription>
+            Configuration stays in memory for this session. No SDP, ICE candidates, chat, media, or private keys are persisted.
+          </DialogDescription>
+        </DialogHeader>
+
+        <Tabs value={tab} onValueChange={(value) => setTab(value as SettingsTab)} className="mt-2">
+          <TabsList className="grid h-11 w-full grid-cols-3 bg-secondary">
+            <TabsTrigger value="signaling" className="data-[state=active]:bg-background">Signaling</TabsTrigger>
+            <TabsTrigger value="webrtc" className="data-[state=active]:bg-background">WebRTC</TabsTrigger>
+            <TabsTrigger value="diagnostics" className="data-[state=active]:bg-background">Diagnostics</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="signaling" className="space-y-5 pt-4">
+            <div className="rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm leading-6 text-foreground">
+              <div className="flex items-center gap-2 font-medium text-warning">
+                <RadioTower className="h-4 w-4" />
+                Signaling is a scaffold
+              </div>
+              <p className="mt-2 text-muted-foreground">
+                The probe below checks only WebSocket transport. It does not perform a WebTorrent announce, Nostr event exchange, MQTT session, or multi-peer discovery.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium" htmlFor="signaling-adapter">Rendezvous adapter</label>
+              <Select
+                value={draft.adapter}
+                onValueChange={(value) => {
+                  if (isSignalingKind(value)) {
+                    setDraft((current) => ({ ...current, adapter: value }));
+                    setProbeResults([]);
+                  }
+                }}
+              >
+                <SelectTrigger id="signaling-adapter" className="h-11 bg-background">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="webtorrent">WebTorrent trackers</SelectItem>
+                  <SelectItem value="nostr">Nostr relays</SelectItem>
+                  <SelectItem value="mqtt">MQTT over WebSocket brokers</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs leading-5 text-muted-foreground">{createSignalingAdapter(draft.adapter).description}</p>
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium" htmlFor="signaling-endpoints">
+                {signalingAdapterNames[draft.adapter]} endpoints
+              </label>
+              <Textarea
+                id="signaling-endpoints"
+                value={draft.endpointTexts[draft.adapter] ?? ""}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setDraft((current) => ({
+                    ...current,
+                    endpointTexts: { ...current.endpointTexts, [current.adapter]: value },
+                  }));
+                  setProbeResults([]);
+                }}
+                className="min-h-32 bg-background font-mono text-xs"
+                spellCheck={false}
+                placeholder="wss://example.org"
+              />
+              <p className="text-xs text-muted-foreground">One WebSocket URL per line. Endpoints are not saved to Supabase.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" onClick={() => void probeEndpoints()} disabled={probing}>
+                {probing ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Activity className="h-4 w-4" />}
+                {probing ? "Probing endpoints…" : "Test WebSocket endpoints"}
+              </Button>
+              <Button type="button" variant="ghost" onClick={reset}>
+                <RotateCcw className="h-4 w-4" />
+                Reset defaults
+              </Button>
+            </div>
+            {probeResults.length > 0 ? (
+              <div className="space-y-2" role="status" aria-live="polite">
+                {probeResults.map((result) => (
+                  <div key={result.endpoint} className="rounded-xl border bg-background p-3">
+                    <div className="flex items-start gap-2">
+                      {result.state === "open" ? (
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                      ) : (
+                        <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+                      )}
+                      <div className="min-w-0">
+                        <p className="break-all font-mono text-xs text-foreground">{result.endpoint}</p>
+                        <p className="mt-1 text-xs leading-5 text-muted-foreground">{result.detail}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </TabsContent>
+
+          <TabsContent value="webrtc" className="space-y-5 pt-4">
+            <div className="flex items-start gap-3 rounded-xl border bg-secondary p-4">
+              <ServerCog className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+              <div>
+                <p className="text-sm font-medium">WebRTC ICE configuration</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  STUN can help with direct connectivity. Some NATs and firewalls require TURN; a TURN URL and credentials can be added here for a future peer session.
+                </p>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium" htmlFor="ice-servers">ICE servers (JSON)</label>
+              <Textarea
+                id="ice-servers"
+                value={draft.iceText}
+                onChange={(event) => setDraft((current) => ({ ...current, iceText: event.target.value }))}
+                className="min-h-56 bg-background font-mono text-xs leading-5"
+                spellCheck={false}
+              />
+              <p className="text-xs leading-5 text-muted-foreground">Credentials entered here remain in memory and are never written to room metadata.</p>
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium" htmlFor="ice-policy">ICE transport policy</label>
+              <Select
+                value={draft.iceTransportPolicy}
+                onValueChange={(value) => {
+                  if (value === "all" || value === "relay") {
+                    setDraft((current) => ({ ...current, iceTransportPolicy: value }));
+                  }
+                }}
+              >
+                <SelectTrigger id="ice-policy" className="h-11 bg-background">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All candidates (STUN and TURN)</SelectItem>
+                  <SelectItem value="relay">Relay only (requires TURN)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="diagnostics" className="space-y-4 pt-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <DiagnosticItem icon={Wifi} label="WebRTC API" value={browserDiagnostics.webRtc ? "Available" : "Unavailable"} ok={browserDiagnostics.webRtc} />
+              <DiagnosticItem icon={Activity} label="Media devices" value={browserDiagnostics.mediaDevices ? "Available" : "Unavailable"} ok={browserDiagnostics.mediaDevices} />
+              <DiagnosticItem icon={Globe2} label="WebSocket" value={browserDiagnostics.webSocket ? "Available" : "Unavailable"} ok={browserDiagnostics.webSocket} />
+              <DiagnosticItem icon={Database} label="Supabase metadata" value={browserDiagnostics.supabase ? "Environment configured" : "Not configured (optional)"} ok={browserDiagnostics.supabase} />
+            </div>
+            <div className="rounded-xl border bg-background p-4">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-primary" />
+                <h3 className="text-sm font-medium">Current session</h3>
+              </div>
+              <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+                <div><dt className="text-xs text-muted-foreground">Room</dt><dd className="mt-1 font-mono text-xs">{roomCode}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Remote signaling</dt><dd className="mt-1 text-warning">Not connected</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Local media</dt><dd className="mt-1">{media.stream ? "Preview active" : "No active stream"}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Screen share</dt><dd className="mt-1">{media.isScreenSharing ? "Local preview active" : "Off"}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Configured ICE servers</dt><dd className="mt-1">{settings.webrtc.iceServers.length}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">TURN configured</dt><dd className="mt-1">{hasTurnServer(settings.webrtc.iceServers) ? "Yes" : "No"}</dd></div>
+              </dl>
+            </div>
+            <div className="rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm leading-6 text-muted-foreground">
+              <p className="font-medium text-warning">Connectivity limitation</p>
+              <p className="mt-1">Direct WebRTC connectivity can fail behind some NATs or firewalls. A working TURN server may be required. No remote peer connection has been tested by this UI.</p>
+            </div>
+          </TabsContent>
+        </Tabs>
+
+        {error ? <p className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive" role="alert">{error}</p> : null}
+        <DialogFooter className="mt-2">
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button type="button" onClick={save}>Save settings</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function DiagnosticItem({
+  icon: Icon,
+  label,
+  value,
+  ok,
+}: {
+  icon: typeof Wifi;
+  label: string;
+  value: string;
+  ok: boolean;
+}) {
+  return (
+    <div className="flex items-center gap-3 rounded-xl border bg-background p-3">
+      <Icon className={ok ? "h-4 w-4 text-primary" : "h-4 w-4 text-warning"} />
+      <div>
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="mt-1 text-sm font-medium">{value}</p>
+      </div>
+    </div>
+  );
+}
