@@ -6,7 +6,8 @@ interface LocalVideoProps {
   stream: MediaStream | null;
   label: string;
   subtitle?: string;
-  mirror?: boolean;\n  muted?: boolean;
+  mirror?: boolean;
+  muted?: boolean;
   className?: string;
 }
 
