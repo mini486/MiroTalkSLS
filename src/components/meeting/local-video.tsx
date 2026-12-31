@@ -7,10 +7,11 @@ interface LocalVideoProps {
   label: string;
   subtitle?: string;
   mirror?: boolean;
+  muted?: boolean;
   className?: string;
 }
 
-export function LocalVideo({ stream, label, subtitle, mirror = false, className }: LocalVideoProps) {
+export function LocalVideo({ stream, label, subtitle, mirror = false, muted = true, className }: LocalVideoProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -26,8 +27,8 @@ export function LocalVideo({ stream, label, subtitle, mirror = false, className 
           ref={videoRef}
           autoPlay
           playsInline
-          muted
-          aria-label={`${label} local video`}
+          muted={muted}
+          aria-label={`${label} video`}
           className={cn("h-full w-full object-cover", mirror && "-scale-x-100")}
         />
       ) : (

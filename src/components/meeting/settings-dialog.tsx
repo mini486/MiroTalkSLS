@@ -181,10 +181,10 @@ export function SettingsDialog({
             <div className="rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm leading-6 text-foreground">
               <div className="flex items-center gap-2 font-medium text-warning">
                 <RadioTower className="h-4 w-4" />
-                Signaling is a scaffold
+                WebTorrent signaling is implemented
               </div>
               <p className="mt-2 text-muted-foreground">
-                The probe below checks only WebSocket transport. It does not perform a WebTorrent announce, Nostr event exchange, MQTT session, or multi-peer discovery.
+                WebTorrent tracker announce/offer/answer and WebRTC data channels are enabled. Nostr and MQTT adapters are not implemented yet. The endpoint probe checks only whether a WebSocket can open; it does not verify tracker protocol support.
               </p>
             </div>
             <div className="space-y-2">
@@ -203,8 +203,8 @@ export function SettingsDialog({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="webtorrent">WebTorrent trackers</SelectItem>
-                  <SelectItem value="nostr">Nostr relays</SelectItem>
-                  <SelectItem value="mqtt">MQTT over WebSocket brokers</SelectItem>
+                  <SelectItem value="nostr">Nostr relays · planned</SelectItem>
+                  <SelectItem value="mqtt">MQTT over WebSocket · planned</SelectItem>
                 </SelectContent>
               </Select>
               <p className="text-xs leading-5 text-muted-foreground">{createSignalingAdapter(draft.adapter).description}</p>
@@ -317,7 +317,7 @@ export function SettingsDialog({
               </div>
               <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                 <div><dt className="text-xs text-muted-foreground">Room</dt><dd className="mt-1 font-mono text-xs">{roomCode}</dd></div>
-                <div><dt className="text-xs text-muted-foreground">Remote signaling</dt><dd className="mt-1 text-warning">Not connected</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Remote signaling</dt><dd className="mt-1 text-warning">{settings.signaling.adapter === "webtorrent" ? "WebTorrent tracker mesh" : "Adapter not implemented"}</dd></div>
                 <div><dt className="text-xs text-muted-foreground">Local media</dt><dd className="mt-1">{media.stream ? "Preview active" : "No active stream"}</dd></div>
                 <div><dt className="text-xs text-muted-foreground">Screen share</dt><dd className="mt-1">{media.isScreenSharing ? "Local preview active" : "Off"}</dd></div>
                 <div><dt className="text-xs text-muted-foreground">Configured ICE servers</dt><dd className="mt-1">{settings.webrtc.iceServers.length}</dd></div>
@@ -326,7 +326,7 @@ export function SettingsDialog({
             </div>
             <div className="rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm leading-6 text-muted-foreground">
               <p className="font-medium text-warning">Connectivity limitation</p>
-              <p className="mt-1">Direct WebRTC connectivity can fail behind some NATs or firewalls. A working TURN server may be required. No remote peer connection has been tested by this UI.</p>
+              <p className="mt-1">Direct WebRTC connectivity can fail behind some NATs or firewalls. A working TURN server may be required. This browser build does not guarantee that a peer can be reached on every network. Public trackers may be unavailable, and symmetric NATs/firewalls can prevent direct ICE connectivity.</p>
             </div>
           </TabsContent>
         </Tabs>

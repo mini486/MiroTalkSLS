@@ -4,13 +4,13 @@ MiroTalkSLS は、ブラウザ同士が WebRTC で直接接続することを目
 
 WebTorrent WebSocket トラッカー、Nostr リレー、MQTT over WebSocket ブローカーを「待ち合わせ場所」として利用し、シグナリング後にブラウザ間の直接接続を確立する構成を目指しています。これらのサービスは音声・映像を中継するメディアサーバーではありません。
 
-> **現在の開発状況:** ルーム画面、ローカルカメラ・マイクのプレビュー、ルームコード、Supabase による任意のルームメタデータ保存、WebRTC 設定画面、WebSocket 到達性チェックまで実装しています。一方、WebTorrent / Nostr / MQTT の実際のシグナリング通信、リモート参加者の発見、SDP / ICE の交換、リモート映像・音声、リモートチャットはまだ実装されていません。現段階では実際の会議や機密性の高い用途に使用しないでください。
+> **現在の開発状況:** ルーム画面、ローカルカメラ・マイクのプレビュー、ルームコード、Supabase による任意のルームメタデータ保存、WebRTC 設定画面、WebSocket 到達性チェックまで実装しています。一方、WebTorrent WebSocket トラッカーの announce と SDP offer / answer 交換、複数トラッカー接続、WebRTC DataChannel チャット、リモートメディア表示を実装しています。Nostr リレーと MQTT over WebSocket のシグナリングアダプターはまだ未実装です。ICE candidate は SDP に含めるため gathering 完了を待つ方式です。TURN を含む全ネットワークでの到達性、複数ブラウザ・複数 OS の相互接続はまだ実機検証が必要です。現段階では機密性の高い用途に使用しないでください。
 
 ## 技術構成
 
 - React / TypeScript / Vite
 - TanStack Router
-- ブラウザ標準の WebRTC API（現時点ではローカルメディアのプレビューのみ）
+- ブラウザ標準の WebRTC API（WebTorrent tracker rendezvous、P2P media / DataChannel）
 - Supabase（機密情報を含まないルームメタデータ用・任意）
 - Render Static Site
 - PWA マニフェストとアプリアイコン
@@ -59,13 +59,22 @@ Supabase を使う場合のみ、Render の Environment に次の値を設定し
 
 これらはブラウザに公開される設定値です。秘密鍵や service-role キーを設定しないでください。
 
+## 現在のシグナリング実装
+
+- WebTorrent tracker へ WebSocket 接続し、ルームコードの SHA-1 を info_hash として announce します。
+- 20 バイトのランダム peer_id / offer_id を使用し、SDP offer / answer を tracker 経由で交換します。
+- ICE gathering 完了後の SDP を送るため、トリクル ICE は現時点で使用しません。
+- 複数の tracker URL を設定すると各 tracker に独立して announce し、失敗した接続は再接続を試みます。
+- 接続確立後の音声・映像とチャットは WebRTC peer connection / DataChannel を通じてブラウザ間で直接送ります。
+- Nostr と MQTT は設定画面に表示されますが、通信処理は未実装です。
+
 ## ネットワークとプライバシー
 
-- 公開トラッカーやリレー、ブローカーは待ち合わせ・シグナリング用途であり、メディア中継サーバーではありません。
+- 公開トラッカーは待ち合わせ・シグナリング用途であり、メディア中継サーバーではありません。
 - NAT やファイアウォールの状況によっては、ブラウザ同士の直接接続に失敗することがあります。
 - TURN サーバーが必要になるネットワークもあります。TURN は音声・映像を中継するため、通信経路とプライバシーモデルが変わります。
 - 接続確認で WebSocket が開いたことは、プロトコル互換性やピア発見が成功したことを意味しません。
-- WebTorrent / Nostr / MQTT の各アダプターは現時点では未実装の土台です。
+- WebTorrent は実装済みですが、Nostr / MQTT は未実装です。
 
 ## UI の参考
 

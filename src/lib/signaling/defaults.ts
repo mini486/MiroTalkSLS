@@ -3,7 +3,11 @@ import type { SignalingKind, SignalingSettings } from "./types";
 export const defaultSignalingSettings: SignalingSettings = {
   adapter: "webtorrent",
   endpoints: {
-    webtorrent: ["wss://tracker.openwebtorrent.com"],
+    webtorrent: [
+      "wss://tracker.openwebtorrent.com",
+      "wss://tracker.btorrent.xyz",
+      "wss://tracker.webtorrent.dev",
+    ],
     nostr: ["wss://relay.damus.io", "wss://nos.lol"],
     mqtt: ["wss://broker.emqx.io:8084/mqtt"],
   },

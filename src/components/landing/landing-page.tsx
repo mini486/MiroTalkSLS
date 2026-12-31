@@ -87,19 +87,17 @@ export function LandingPage() {
               <span className="text-primary">Stay in control.</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-8 text-muted-foreground">
-              A focused meeting space for browser-to-browser conversations. Your audio and video stay
-              peer-to-peer; rendezvous services are configurable, visible, and never mistaken for media
-              servers.
+              A browser-to-browser meeting space using public WebTorrent trackers for distributed rendezvous and WebRTC for direct peer media and chat. No application-operated signaling or media server is required.
             </p>
             <div className="mt-8 flex flex-wrap gap-3 text-sm text-muted-foreground">
               <span className="inline-flex items-center gap-2">
-                <Check className="h-4 w-4 text-primary" /> No media upload
+                <Check className="h-4 w-4 text-primary" /> Direct WebRTC media
               </span>
               <span className="inline-flex items-center gap-2">
-                <Check className="h-4 w-4 text-primary" /> No account required
+                <Check className="h-4 w-4 text-primary" /> No app server
               </span>
               <span className="inline-flex items-center gap-2">
-                <Check className="h-4 w-4 text-primary" /> Local device preview
+                <Check className="h-4 w-4 text-primary" /> Public tracker rendezvous
               </span>
             </div>
             <div className="mt-10 grid max-w-lg grid-cols-3 gap-3">
@@ -109,7 +107,7 @@ export function LandingPage() {
               </div>
               <div className="rounded-xl border bg-card p-4">
                 <p className="font-display text-2xl font-semibold text-foreground">3</p>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">planned transports</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">1 active transport</p>
               </div>
               <div className="rounded-xl border bg-card p-4">
                 <p className="font-display text-2xl font-semibold text-primary">P2P</p>
@@ -165,7 +163,7 @@ export function LandingPage() {
               </form>
               <div className="mt-6 flex items-start gap-3 rounded-xl border bg-background/60 p-3 text-xs leading-5 text-muted-foreground">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                <p>Remote discovery is intentionally in demo mode. You will see an honest status in the room.</p>
+                <p>WebTorrent tracker rendezvous is active. Nostr and MQTT are not enabled yet; direct ICE connectivity depends on your network.</p>
               </div>
             </div>
           </div>
@@ -191,8 +189,7 @@ export function LandingPage() {
                 </div>
                 <h3 className="mt-8 font-display text-xl font-semibold">Rendezvous</h3>
                 <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                  Choose WebTorrent trackers, Nostr relays, or MQTT-over-WebSocket brokers as future signaling
-                  transports.
+                  WebTorrent WebSocket trackers exchange SDP offers and answers. Nostr relays and MQTT-over-WebSocket adapters are planned next.
                 </p>
               </article>
               <article className="rounded-2xl border bg-background p-6">
@@ -252,7 +249,7 @@ export function LandingPage() {
       <footer className="border-t px-5 py-6 sm:px-8">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <span>MiroTalkSLS · A local-first WebRTC interface</span>
-          <span>Remote signaling and multi-peer discovery are not yet enabled.</span>
+          <span>WebTorrent signaling is implemented; Nostr and MQTT remain planned.</span>
         </div>
       </footer>
     </div>

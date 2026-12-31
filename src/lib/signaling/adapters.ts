@@ -36,21 +36,21 @@ export class WebTorrentTrackerAdapter extends BaseSignalingAdapter {
   readonly kind = "webtorrent" as const;
   readonly name = "WebTorrent trackers";
   readonly description =
-    "Tracker endpoints reserved for future rendezvous announcements. No tracker announce or peer discovery is implemented.";
+    "Implemented: public WebSocket tracker announces exchange SDP offers and answers. WebRTC media and DataChannel chat travel directly between peers.";
 }
 
 export class NostrRelayAdapter extends BaseSignalingAdapter {
   readonly kind = "nostr" as const;
   readonly name = "Nostr relays";
   readonly description =
-    "Relay endpoints reserved for future signed signaling events. No keys are generated or stored by this build.";
+    "Planned adapter: Nostr NIP-01 signed event transport is not implemented in this build.";
 }
 
 export class MqttWebSocketAdapter extends BaseSignalingAdapter {
   readonly kind = "mqtt" as const;
   readonly name = "MQTT over WebSocket";
   readonly description =
-    "Broker endpoints reserved for future MQTT topics. No MQTT session, subscription, or publish is implemented.";
+    "Planned adapter: MQTT over WebSocket sessions and topic exchange are not implemented in this build.";
 }
 
 export function createSignalingAdapter(kind: SignalingKind): SignalingAdapter {
