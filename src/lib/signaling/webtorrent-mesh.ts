@@ -212,6 +212,7 @@ export class WebTorrentMesh {
     };
     socket.onclose = () => {
       if (this.sockets.get(endpoint) === socket) this.sockets.delete(endpoint);
+      this.announcedEndpoints.delete(endpoint);
       if (!this.stopped) this.scheduleReconnect(endpoint);
     };
   }
