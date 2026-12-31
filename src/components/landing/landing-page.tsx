@@ -79,7 +79,7 @@ export function LandingPage() {
           <div className="max-w-2xl">
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1.5 text-xs font-medium text-primary">
               <Radio className="h-3.5 w-3.5" />
-              PEER-TO-PEER MEETING SPACE
+              SLS MEETING SPACE
             </div>
             <h1 className="font-display text-5xl font-semibold leading-[1.05] tracking-tight text-foreground sm:text-6xl lg:text-7xl">
               Meet directly.
@@ -87,7 +87,7 @@ export function LandingPage() {
               <span className="text-primary">Stay in control.</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-8 text-muted-foreground">
-              A browser-to-browser meeting space using public WebTorrent trackers for distributed rendezvous and WebRTC for direct peer media and chat. No application-operated signaling or media server is required.
+              An SLS browser meeting space using public WebTorrent trackers for distributed rendezvous and WebRTC for direct media and chat. No application-operated signaling or media server is required.
             </p>
             <div className="mt-8 flex flex-wrap gap-3 text-sm text-muted-foreground">
               <span className="inline-flex items-center gap-2">
@@ -110,8 +110,8 @@ export function LandingPage() {
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">1 active transport</p>
               </div>
               <div className="rounded-xl border bg-card p-4">
-                <p className="font-display text-2xl font-semibold text-primary">P2P</p>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">connection goal</p>
+                <p className="font-display text-2xl font-semibold text-primary">SLS</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">session layer</p>
               </div>
             </div>
           </div>
