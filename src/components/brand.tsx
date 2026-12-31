@@ -4,7 +4,7 @@ export function Brand({ className }: { className?: string }) {
   return (
     <div className={cn("flex items-center gap-2.5", className)}>
       <img
-        src="/mirotalk-sls-logo.svg"
+        src="/mirotalk-sls-logo.png"
         alt=""
         aria-hidden="true"
         className="h-9 w-9 rounded-lg object-cover"
