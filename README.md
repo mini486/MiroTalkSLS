@@ -4,32 +4,34 @@ MiroTalkSLS is an early browser-first peer-to-peer meeting project.
 
 Browsers are intended to use configurable public WebTorrent WebSocket trackers, Nostr relays, or MQTT-over-WebSocket brokers as rendezvous/signaling transports, then attempt direct WebRTC connections. These services are not intended to relay audio or video.
 
-> **Development status:** this repository currently provides the user interface, local device preview, room navigation, and signaling adapter scaffolding. It does not yet implement verified multi-peer discovery, signaling, remote media, or end-to-end chat. Do not use it for sensitive meetings.
+> **Development status:** this repository currently provides the meeting UI, local device preview, room navigation, optional Supabase room metadata creation, WebRTC configuration controls, and WebSocket endpoint reachability probes. It does **not** yet implement verified WebTorrent/Nostr/MQTT message exchange, remote peer discovery, SDP/ICE signaling, remote media, or end-to-end chat. Do not use it for sensitive meetings.
 
 ## Stack
 
 - React + TypeScript + Vite
 - TanStack Router
-- WebRTC browser APIs (local media preview in this milestone)
+- WebRTC browser APIs (local media preview only in this milestone)
 - Optional Supabase storage for non-sensitive room metadata
 - Render Static Site hosting
+- PWA manifest and SVG app branding
 
 ## Local development
 
-Requires Node.js 20 or newer.
+Requires Bun (the repository includes `bun.lock`).
 
 ```bash
-npm install
-npm run dev
+bun install --frozen-lockfile
+bun run dev
 ```
 
 Checks:
 
 ```bash
-npm run lint
-npm test
-npm run build
+bun run test
+bun run build
 ```
+
+The current repository has a pre-existing set of formatting/lint warnings. Do not run a broad auto-format over unrelated UI files as part of a feature change.
 
 ## Supabase
 
@@ -38,16 +40,16 @@ npm run build
 3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the Render environment.
 4. Never expose a service-role key in browser code.
 
-The database is limited to non-sensitive room metadata. Browser clients have no direct table read/write access; room creation uses a narrowly scoped RPC and does not expose a room directory. Do not store SDP, ICE candidates, media, private keys, or chat messages. Review the SQL and apply abuse/rate-limit protections before production.
+When configured, creating a room attempts to save only its code and a short title through the `create_room_metadata` RPC. The app continues to work if Supabase is not configured. Browser clients do not receive direct table read/write access. Do not store SDP, ICE candidates, media, private keys, or chat messages in Supabase. Add server-side abuse controls before opening this anonymous RPC to broad public use.
 
 ## Render
 
-Create a **Static Site** connected to this repository:
+Create a **Static Site** connected to this repository, or use the included `render.yaml` blueprint:
 
-- Build command: `npm install && npm run build`
+- Build command: `bun install --frozen-lockfile && bun run build`
 - Publish directory: `dist`
 
-The included `render.yaml` configures SPA fallback routing. Add the two Supabase environment variables in Render only if Supabase is enabled.
+Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Render only if Supabase is enabled. These are public browser configuration values; never add a service-role key.
 
 ## Network and privacy notes
 
@@ -55,7 +57,7 @@ The included `render.yaml` configures SPA fallback routing. Add the two Supabase
 - Direct WebRTC connectivity is not guaranteed across all NATs and firewalls.
 - A TURN server may be needed on restrictive networks. TURN relays media and changes the network/privacy model.
 - Do not configure unverified public endpoints as production defaults.
-- WebTorrent, Nostr, and MQTT adapters are scaffolds only in this milestone.
+- WebTorrent, Nostr, and MQTT adapters remain scaffolds; opening a WebSocket endpoint is not proof of protocol compatibility or peer discovery.
 
 ## UI references
 
