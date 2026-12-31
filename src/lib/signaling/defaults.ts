@@ -4,8 +4,10 @@ export const defaultSignalingSettings: SignalingSettings = {
   adapter: "webtorrent",
   endpoints: {
     webtorrent: [
-      "wss://tracker.openwebtorrent.com" ,
-      "wss://tracker.btorrent.xyz",\n      "wss://tracker.webtorrent.dev",\n    ],
+      "wss://tracker.openwebtorrent.com",
+      "wss://tracker.btorrent.xyz",
+      "wss://tracker.webtorrent.dev",
+    ],
     nostr: ["wss://relay.damus.io", "wss://nos.lol"],
     mqtt: ["wss://broker.emqx.io:8084/mqtt"],
   },
@@ -23,7 +25,8 @@ export function isSignalingKind(value: string): value is SignalingKind {
 
 export function parseEndpointList(value: string): string[] {
   return value
-    .split(/\r?\n/)
+    .split(/\r?
+/)
     .map((endpoint) => endpoint.trim())
     .filter((endpoint) => endpoint.length > 0);
 }
