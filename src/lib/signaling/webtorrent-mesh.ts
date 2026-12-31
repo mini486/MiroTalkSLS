@@ -109,6 +109,7 @@ export class WebTorrentMesh {
   private readonly sockets = new Map<string, WebSocket>();
   private readonly peers = new Map<string, PeerEntry>();
   private readonly pendingOffers = new Map<string, PeerEntry>();
+  private readonly pendingOfferTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly retryTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private announceTimer: ReturnType<typeof setInterval> | null = null;
   private stopped = false;
@@ -172,6 +173,8 @@ export class WebTorrentMesh {
       }
     }
     this.peers.clear();
+    for (const timer of this.pendingOfferTimers.values()) clearTimeout(timer);
+    this.pendingOfferTimers.clear();
     this.pendingOffers.clear();
     for (const socket of this.sockets.values()) socket.close();
     this.sockets.clear();
@@ -259,6 +262,15 @@ export class WebTorrentMesh {
         const entry = this.createPeerEntry(`pending-${toHex(offerIdBytes)}`);
         entry.announcedOfferId = toHex(offerIdBytes);
         this.pendingOffers.set(entry.announcedOfferId, entry);
+        const pendingTimer = setTimeout(() => {
+          const pending = this.pendingOffers.get(entry.announcedOfferId as string);
+          if (pending === entry) {
+            this.pendingOffers.delete(entry.announcedOfferId as string);
+            entry.pc.close();
+          }
+          this.pendingOfferTimers.delete(entry.announcedOfferId as string);
+        }, 60_000);
+        this.pendingOfferTimers.set(entry.announcedOfferId, pendingTimer);
         try {
           entry.channel = entry.pc.createDataChannel("mirotalksls", { ordered: true });
           this.bindDataChannel(entry, entry.channel);
@@ -268,7 +280,10 @@ export class WebTorrentMesh {
           if (!entry.pc.localDescription) throw new Error("The browser did not create a local description.");
           offers.push({ offer: entry.pc.localDescription.toJSON(), offer_id: offerId });
         } catch (error) {
-          this.pendingOffers.delete(entry.announcedOfferId);
+          this.pendingOffers.delete(entry.announcedOfferId as string);
+          const pendingTimer = this.pendingOfferTimers.get(entry.announcedOfferId as string);
+          if (pendingTimer) clearTimeout(pendingTimer);
+          this.pendingOfferTimers.delete(entry.announcedOfferId as string);
           entry.pc.close();
           if (error instanceof Error) this.callbacks.onStatus(error.message);
         }
@@ -289,6 +304,9 @@ export class WebTorrentMesh {
       const entry = this.pendingOffers.get(offerId);
       if (!entry || this.peers.has(remoteId)) return;
       this.pendingOffers.delete(offerId);
+      const pendingTimer = this.pendingOfferTimers.get(offerId);
+      if (pendingTimer) clearTimeout(pendingTimer);
+      this.pendingOfferTimers.delete(offerId);
       this.peers.set(remoteId, entry);
       entry.id = remoteId;
       try {
