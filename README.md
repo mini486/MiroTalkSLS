@@ -38,7 +38,7 @@ npm run build
 3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the Render environment.
 4. Never expose a service-role key in browser code.
 
-The database is limited to public room metadata. Do not store SDP, ICE candidates, media, private keys, or chat messages. The included RLS policies are a starting point and should be reviewed before production.
+The database is limited to non-sensitive room metadata. Browser clients have no direct table read/write access; room creation uses a narrowly scoped RPC and does not expose a room directory. Do not store SDP, ICE candidates, media, private keys, or chat messages. Review the SQL and apply abuse/rate-limit protections before production.
 
 ## Render
 
