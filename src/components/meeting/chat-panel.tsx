@@ -32,7 +32,7 @@ export function ChatPanel({ messages, onSend }: ChatPanelProps) {
       <div className="border-b px-4 py-3">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-display text-sm font-semibold">Room chat</h2>
-          <span className="rounded-full bg-warning/15 px-2 py-1 text-[11px] font-medium text-warning">P2P</span>
+          <span className="rounded-full bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary">WEBRTC</span>
         </div>
         <p className="mt-1 text-xs leading-5 text-muted-foreground">Messages are sent directly to connected peers over WebRTC data channels.</p>
       </div>
@@ -53,7 +53,7 @@ export function ChatPanel({ messages, onSend }: ChatPanelProps) {
                 <time className="text-muted-foreground">{message.sentAt}</time>
               </div>
               <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-foreground">{message.body}</p>
-              <p className="mt-2 text-[11px] text-muted-foreground">{message.isRemote ? 'Received over P2P' : 'Sent over P2P'}</p>
+              <p className="mt-2 text-[11px] text-muted-foreground">{message.isRemote ? 'Received · WebRTC' : 'Sent · WebRTC'}</p>
             </article>
           ))
         )}

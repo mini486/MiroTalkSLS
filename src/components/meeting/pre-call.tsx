@@ -34,7 +34,7 @@ export function PreCall({
   onOpenSettings,
 }: PreCallProps) {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background selection:bg-primary/25">
       <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
         <Link to="/" aria-label="Back to MiroTalkSLS home">
           <Brand />
@@ -50,7 +50,7 @@ export function PreCall({
           <ArrowLeft className="h-4 w-4" />
           Back to home
         </Link>
-        <div className="mt-7 grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
+        <div className="mt-7 grid gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-start">
           <section>
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
               <div>
@@ -66,7 +66,7 @@ export function PreCall({
               label={displayName.trim() || "You"}
               subtitle={media.stream ? "Local preview · not transmitted" : "Enable your camera to preview"}
               mirror={!media.isScreenSharing}
-              className="rounded-2xl"
+              className="rounded-2xl border border-white/10 shadow-2xl shadow-black/20"
             />
             <div className="mt-4 flex flex-wrap gap-2">
               <Button
@@ -111,7 +111,7 @@ export function PreCall({
             </div>
           </section>
 
-          <aside className="rounded-2xl border bg-card p-6 sm:p-7">
+          <aside className="rounded-2xl border bg-card p-6 shadow-xl shadow-black/10 sm:p-7 lg:sticky lg:top-6">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <Sparkles className="h-5 w-5" />
             </div>
@@ -140,8 +140,8 @@ export function PreCall({
               <div className="flex items-start gap-3">
                 <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary" />
                 <div>
-                  <p className="text-sm font-medium text-foreground">Peer-to-peer media</p>
-                  <p className="mt-1 text-xs leading-5 text-muted-foreground">Audio and video are designed to stay between browsers.</p>
+                  <p className="text-sm font-medium text-foreground">Direct browser connection</p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">Audio and video use WebRTC browser connections when peers connect successfully.</p>
                 </div>
               </div>
               <div className="flex items-start gap-3">
