@@ -57,7 +57,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     if (stage !== "meeting") return;
     setPeers([]);
     if (settings.signaling.adapter !== "webtorrent") {
-      setSignalingStatus(`${settings.signaling.adapter} is not implemented yet. Select WebTorrent trackers to use live P2P signaling.`);
+      setSignalingStatus(`${settings.signaling.adapter} is not implemented yet. Select WebTorrent trackers to use live SLS signaling.`);
       return;
     }
     const mesh = new WebTorrentMesh({
@@ -173,7 +173,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
               statusLooksConnected ? "bg-primary/10 text-primary" : "bg-warning/10 text-warning",
             )}>
               <span className={cn("h-1.5 w-1.5 rounded-full", statusLooksConnected ? "bg-primary" : "bg-warning")} />
-              {connectedCount > 0 ? `${connectedCount} peer${connectedCount === 1 ? "" : "s"} connected` : "Finding peers"}
+              {connectedCount > 0 ? `${connectedCount} peer${connectedCount === 1 ? "" : "s"} connected` : "Finding participants"}
             </span>
             <Button variant="ghost" size="sm" onClick={() => void copyInvite()}>
               <Copy className="h-4 w-4" />
@@ -199,7 +199,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
             <div className="flex items-start gap-3">
               <Wifi className={cn("mt-0.5 h-5 w-5 shrink-0", statusLooksConnected ? "text-primary" : "text-warning")} />
               <div>
-                <p className="text-sm font-medium text-foreground">{statusLooksConnected ? "Peer-to-peer connection active" : "Searching for peers"}</p>
+                <p className="text-sm font-medium text-foreground">{statusLooksConnected ? "SLS connection active" : "Searching for peers"}</p>
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">{signalingStatus}</p>
               </div>
             </div>
@@ -210,8 +210,8 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           <VideoGrid media={media} displayName={displayName} peers={peers} />
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-primary" /> Local device</span>
-            <span>Remote peers: {connectedCount}</span>
-            <span>Media: WebRTC peer-to-peer</span>
+            <span>Remote participants: {connectedCount}</span>
+            <span>Media: WebRTC</span>
             <span>Rendezvous: public trackers</span>
           </div>
         </section>
