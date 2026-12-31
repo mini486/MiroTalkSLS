@@ -37,7 +37,7 @@ declare
   normalized_code text;
   normalized_title text;
 begin
-  normalized_code := upper(regexp_replace(trim(p_room_code), '\s+', '', 'g'));
+  normalized_code := upper(regexp_replace(trim(p_room_code), '[[:space:]]+', '', 'g'));
   normalized_title := nullif(trim(coalesce(p_title, '')), '');
 
   if normalized_code is null
