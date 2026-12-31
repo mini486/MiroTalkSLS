@@ -1,0 +1,177 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+function stopTracks(stream: MediaStream | null): void {
+  stream?.getTracks().forEach((track) => {
+    track.onended = null;
+    track.stop();
+  });
+}
+
+function mediaErrorMessage(error: unknown): string {
+  if (error instanceof DOMException) {
+    if (error.name === "NotAllowedError") {
+      return "Permission was denied. Allow camera or microphone access in your browser, or join without media.";
+    }
+    if (error.name === "NotFoundError") {
+      return "No camera or microphone was found. You can still join the local demo room.";
+    }
+    if (error.name === "NotReadableError") {
+      return "The device is already in use by another application.";
+    }
+  }
+  return error instanceof Error ? error.message : "The media device could not be started.";
+}
+
+export function useLocalMedia() {
+  const [stream, setStream] = useState<MediaStream | null>(null);
+  const [audioEnabled, setAudioEnabled] = useState(true);
+  const [videoEnabled, setVideoEnabled] = useState(true);
+  const [isScreenSharing, setIsScreenSharing] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const cameraStreamRef = useRef<MediaStream | null>(null);
+  const screenStreamRef = useRef<MediaStream | null>(null);
+  const stopScreenShareRef = useRef<() => void>(() => undefined);
+
+  const setActiveStream = useCallback((next: MediaStream | null) => {
+    streamRef.current = next;
+    setStream(next);
+  }, []);
+
+  const stopScreenShare = useCallback(() => {
+    const screenStream = screenStreamRef.current;
+    if (screenStream) {
+      screenStream.getVideoTracks().forEach((track) => {
+        track.onended = null;
+        track.stop();
+      });
+    }
+    screenStreamRef.current = null;
+
+    const cameraStream = cameraStreamRef.current;
+    cameraStreamRef.current = null;
+    setActiveStream(cameraStream);
+    setIsScreenSharing(false);
+    setVideoEnabled(cameraStream?.getVideoTracks().some((track) => track.enabled) ?? false);
+  }, [setActiveStream]);
+
+  useEffect(() => {
+    stopScreenShareRef.current = stopScreenShare;
+  }, [stopScreenShare]);
+
+  useEffect(() => {
+    return () => {
+      stopTracks(streamRef.current);
+      stopTracks(cameraStreamRef.current);
+      stopTracks(screenStreamRef.current);
+    };
+  }, []);
+
+  const startPreview = useCallback(async () => {
+    setIsStarting(true);
+    setError(null);
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error("Camera and microphone access requires a browser with media device support.");
+      }
+      stopTracks(streamRef.current);
+      const next = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+      next.getAudioTracks().forEach((track) => {
+        track.enabled = audioEnabled;
+      });
+      next.getVideoTracks().forEach((track) => {
+        track.enabled = videoEnabled;
+      });
+      cameraStreamRef.current = next;
+      setActiveStream(next);
+    } catch (caught) {
+      setError(mediaErrorMessage(caught));
+    } finally {
+      setIsStarting(false);
+    }
+  }, [audioEnabled, setActiveStream, videoEnabled]);
+
+  const stopPreview = useCallback(() => {
+    stopTracks(streamRef.current);
+    stopTracks(cameraStreamRef.current);
+    stopTracks(screenStreamRef.current);
+    streamRef.current = null;
+    cameraStreamRef.current = null;
+    screenStreamRef.current = null;
+    setActiveStream(null);
+    setIsScreenSharing(false);
+  }, [setActiveStream]);
+
+  const toggleAudio = useCallback(() => {
+    setAudioEnabled((current) => {
+      const next = !current;
+      streamRef.current?.getAudioTracks().forEach((track) => {
+        track.enabled = next;
+      });
+      return next;
+    });
+  }, []);
+
+  const toggleVideo = useCallback(() => {
+    if (screenStreamRef.current) return;
+    setVideoEnabled((current) => {
+      const next = !current;
+      streamRef.current?.getVideoTracks().forEach((track) => {
+        track.enabled = next;
+      });
+      return next;
+    });
+  }, []);
+
+  const startScreenShare = useCallback(async () => {
+    if (screenStreamRef.current) {
+      stopScreenShareRef.current();
+      return;
+    }
+
+    setIsStarting(true);
+    setError(null);
+    try {
+      if (!navigator.mediaDevices?.getDisplayMedia) {
+        throw new Error("Screen sharing is not supported in this browser.");
+      }
+      const displayStream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: false,
+      });
+      const screenTrack = displayStream.getVideoTracks()[0];
+      if (!screenTrack) throw new Error("The selected screen did not provide a video track.");
+
+      const current = streamRef.current;
+      cameraStreamRef.current = current;
+      const next = new MediaStream([screenTrack, ...(current?.getAudioTracks() ?? [])]);
+      screenStreamRef.current = displayStream;
+      screenTrack.onended = () => stopScreenShareRef.current();
+      setActiveStream(next);
+      setIsScreenSharing(true);
+      setVideoEnabled(true);
+    } catch (caught) {
+      setError(mediaErrorMessage(caught));
+    } finally {
+      setIsStarting(false);
+    }
+  }, [setActiveStream]);
+
+  return {
+    stream,
+    audioEnabled,
+    videoEnabled,
+    isScreenSharing,
+    isStarting,
+    error,
+    startPreview,
+    stopPreview,
+    toggleAudio,
+    toggleVideo,
+    startScreenShare,
+    stopScreenShare,
+  };
+}
+
+export type LocalMediaController = ReturnType<typeof useLocalMedia>;
