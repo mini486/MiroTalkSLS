@@ -112,7 +112,6 @@ export class WebTorrentMesh {
   private readonly retryTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private announceTimer: ReturnType<typeof setInterval> | null = null;
   private stopped = false;
-  private announceInFlight = false;
 
   constructor(options: {
     roomCode: string;
@@ -223,7 +222,7 @@ export class WebTorrentMesh {
   }
 
   private async announceToConnectedTrackers(): Promise<void> {
-    if (this.stopped || this.announceInFlight) return;
+    if (this.stopped) return;
     await Promise.all([...this.sockets.entries()].map(([endpoint, socket]) =>
       socket.readyState === WebSocket.OPEN ? this.announce(endpoint) : Promise.resolve(),
     ));
@@ -250,9 +249,7 @@ export class WebTorrentMesh {
   }
 
   private async createOffers(): Promise<Array<{ offer: RTCSessionDescriptionInit; offer_id: string }>> {
-    if (this.announceInFlight || this.stopped) return [];
-    this.announceInFlight = true;
-    try {
+    if (this.stopped) return [];
       const offers: Array<{ offer: RTCSessionDescriptionInit; offer_id: string }> = [];
       const count = Math.min(MAX_TRACKER_OFFERS, Math.max(1, 5 - this.peers.size));
       for (let index = 0; index < count; index += 1) {
@@ -276,10 +273,7 @@ export class WebTorrentMesh {
           if (error instanceof Error) this.callbacks.onStatus(error.message);
         }
       }
-      return offers;
-    } finally {
-      this.announceInFlight = false;
-    }
+    return offers;
   }
 
   private async handleTrackerMessage(data: Record<string, unknown>, sourceSocket: WebSocket): Promise<void> {
