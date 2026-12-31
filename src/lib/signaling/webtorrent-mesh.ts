@@ -1,0 +1,430 @@
+import type { WebRtcConfig } from "../webrtc/config";
+
+export interface MeshPeer {
+  id: string;
+  name: string;
+  stream: MediaStream | null;
+  state: RTCPeerConnectionState;
+}
+
+export interface MeshChatMessage {
+  id: string;
+  peerId: string;
+  author: string;
+  body: string;
+  sentAt: string;
+}
+
+export interface WebTorrentMeshCallbacks {
+  onStatus: (status: string) => void;
+  onPeer: (peer: MeshPeer) => void;
+  onPeerLeft: (peerId: string) => void;
+  onMessage: (message: MeshChatMessage) => void;
+}
+
+interface PeerEntry {
+  id: string;
+  pc: RTCPeerConnection;
+  channel: RTCDataChannel | null;
+  name: string;
+  stream: MediaStream;
+  announcedOfferId?: string;
+}
+
+const TRACKER_ANNOUNCE_INTERVAL = 30_000;
+const MAX_TRACKER_OFFERS = 3;
+const ICE_GATHERING_TIMEOUT = 12_000;
+
+function randomBytes(length: number): Uint8Array {
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  return bytes;
+}
+
+function toBinary(bytes: Uint8Array): string {
+  return Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
+}
+
+function fromBinary(value: unknown): Uint8Array | null {
+  if (typeof value !== "string" || value.length === 0) return null;
+  return Uint8Array.from(value, (character) => character.charCodeAt(0) & 255);
+}
+
+function toHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function roomInfoHash(roomCode: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(roomCode));
+  return toBinary(new Uint8Array(digest));
+}
+
+function waitForIceGathering(pc: RTCPeerConnection): Promise<void> {
+  if (pc.iceGatheringState === "complete") return Promise.resolve();
+  return new Promise((resolve) => {
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeout);
+      pc.removeEventListener("icegatheringstatechange", onChange);
+      resolve();
+    };
+    const onChange = () => {
+      if (pc.iceGatheringState === "complete") finish();
+    };
+    const timeout = setTimeout(finish, ICE_GATHERING_TIMEOUT);
+    pc.addEventListener("icegatheringstatechange", onChange);
+  });
+}
+
+function safeJson(value: unknown): Record<string, unknown> | null {
+  if (typeof value !== "string" || value.length > 128_000) return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Browser-only WebTorrent tracker rendezvous.
+ *
+ * Trackers exchange WebRTC SDP offers and answers only. Once a peer connection
+ * is established, media and chat travel over the peer-to-peer connection.
+ * SDP is sent after ICE gathering completes, so this implementation does not
+ * require tracker support for trickle-ICE messages.
+ */
+export class WebTorrentMesh {
+  private readonly roomCode: string;
+  private readonly displayName: string;
+  private readonly localStream: MediaStream | null;
+  private readonly rtcConfig: WebRtcConfig;
+  private readonly callbacks: WebTorrentMeshCallbacks;
+  private readonly peerId = randomBytes(20);
+  private infoHash = "";
+  private readonly sockets = new Map<string, WebSocket>();
+  private readonly peers = new Map<string, PeerEntry>();
+  private readonly pendingOffers = new Map<string, PeerEntry>();
+  private readonly retryTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private announceTimer: ReturnType<typeof setInterval> | null = null;
+  private stopped = false;
+  private announceInFlight = false;
+
+  constructor(options: {
+    roomCode: string;
+    displayName: string;
+    localStream: MediaStream | null;
+    rtcConfig: WebRtcConfig;
+    callbacks: WebTorrentMeshCallbacks;
+  }) {
+    this.roomCode = options.roomCode;
+    this.displayName = options.displayName.trim().slice(0, 48) || "Guest";
+    this.localStream = options.localStream;
+    this.rtcConfig = options.rtcConfig;
+    this.callbacks = options.callbacks;
+  }
+
+  async connect(endpoints: readonly string[]): Promise<void> {
+    if (this.stopped) throw new Error("This meeting session has already stopped.");
+    if (endpoints.length === 0) throw new Error("Add at least one WebTorrent tracker URL.");
+    this.infoHash = await roomInfoHash(this.roomCode);
+    const uniqueEndpoints = [...new Set(endpoints)];
+    this.callbacks.onStatus("Connecting to public WebTorrent trackers…");
+    for (const endpoint of uniqueEndpoints) this.openTracker(endpoint);
+    this.announceTimer = setInterval(() => {
+      void this.announceToConnectedTrackers();
+    }, TRACKER_ANNOUNCE_INTERVAL);
+  }
+
+  sendChat(body: string): void {
+    const message = {
+      type: "chat",
+      id: crypto.randomUUID(),
+      peerId: toHex(this.peerId),
+      author: this.displayName,
+      body: body.slice(0, 1000),
+      sentAt: new Date().toISOString(),
+    };
+    const encoded = JSON.stringify(message);
+    for (const peer of this.peers.values()) {
+      if (peer.channel?.readyState === "open") peer.channel.send(encoded);
+    }
+  }
+
+  disconnect(): void {
+    if (this.stopped) return;
+    this.stopped = true;
+    if (this.announceTimer) clearInterval(this.announceTimer);
+    for (const timer of this.retryTimers.values()) clearTimeout(timer);
+    this.retryTimers.clear();
+    for (const peer of this.peers.values()) {
+      try {
+        if (peer.channel?.readyState === "open") {
+          peer.channel.send(JSON.stringify({ type: "leave", peerId: toHex(this.peerId) }));
+        }
+        peer.channel?.close();
+        peer.pc.close();
+      } catch {
+        // The peer may already have closed.
+      }
+    }
+    this.peers.clear();
+    this.pendingOffers.clear();
+    for (const socket of this.sockets.values()) socket.close();
+    this.sockets.clear();
+    this.callbacks.onStatus("Disconnected");
+  }
+
+  private openTracker(endpoint: string): void {
+    if (this.stopped || this.sockets.has(endpoint)) return;
+    let socket: WebSocket;
+    try {
+      socket = new WebSocket(endpoint);
+    } catch {
+      this.scheduleReconnect(endpoint);
+      return;
+    }
+    this.sockets.set(endpoint, socket);
+    socket.onopen = () => {
+      if (this.stopped) return;
+      this.callbacks.onStatus("Connected to tracker transport; announcing room…");
+      void this.announce(endpoint);
+    };
+    socket.onmessage = (event: MessageEvent<unknown>) => {
+      if (typeof event.data !== "string") return;
+      const data = safeJson(event.data);
+      if (!data || data.action !== "announce") return;
+      if (data["failure reason"]) {
+        this.callbacks.onStatus(`Tracker rejected announce: ${String(data["failure reason"])}`);
+        return;
+      }
+      void this.handleTrackerMessage(data);
+    };
+    socket.onerror = () => {
+      this.callbacks.onStatus(`Tracker connection error: ${endpoint}`);
+    };
+    socket.onclose = () => {
+      if (this.sockets.get(endpoint) === socket) this.sockets.delete(endpoint);
+      if (!this.stopped) this.scheduleReconnect(endpoint);
+    };
+  }
+
+  private scheduleReconnect(endpoint: string): void {
+    if (this.stopped || this.retryTimers.has(endpoint)) return;
+    const timer = setTimeout(() => {
+      this.retryTimers.delete(endpoint);
+      this.openTracker(endpoint);
+    }, 5_000 + Math.floor(Math.random() * 5_000));
+    this.retryTimers.set(endpoint, timer);
+  }
+
+  private async announceToConnectedTrackers(): Promise<void> {
+    if (this.stopped || this.announceInFlight) return;
+    await Promise.all([...this.sockets.entries()].map(([endpoint, socket]) =>
+      socket.readyState === WebSocket.OPEN ? this.announce(endpoint) : Promise.resolve(),
+    ));
+  }
+
+  private async announce(endpoint: string): Promise<void> {
+    const socket = this.sockets.get(endpoint);
+    if (!socket || socket.readyState !== WebSocket.OPEN || this.stopped) return;
+    try {
+      const offers = await this.createOffers();
+      if (this.stopped || socket.readyState !== WebSocket.OPEN) return;
+      socket.send(JSON.stringify({
+        action: "announce",
+        event: "started",
+        info_hash: this.infoHash,
+        peer_id: toBinary(this.peerId),
+        left: 0,
+        numwant: offers.length,
+        offers,
+      }));
+    } catch (error) {
+      this.callbacks.onStatus(error instanceof Error ? error.message : "Could not create WebRTC offers.");
+    }
+  }
+
+  private async createOffers(): Promise<Array<{ offer: RTCSessionDescriptionInit; offer_id: string }>> {
+    if (this.announceInFlight || this.stopped) return [];
+    this.announceInFlight = true;
+    try {
+      const offers: Array<{ offer: RTCSessionDescriptionInit; offer_id: string }> = [];
+      const count = Math.min(MAX_TRACKER_OFFERS, Math.max(1, 5 - this.peers.size));
+      for (let index = 0; index < count; index += 1) {
+        if (this.stopped) break;
+        const offerIdBytes = randomBytes(20);
+        const offerId = toBinary(offerIdBytes);
+        const entry = this.createPeerEntry(`pending-${toHex(offerIdBytes)}`);
+        entry.announcedOfferId = toHex(offerIdBytes);
+        this.pendingOffers.set(entry.announcedOfferId, entry);
+        try {
+          entry.channel = entry.pc.createDataChannel("mirotalksls", { ordered: true });
+          this.bindDataChannel(entry, entry.channel);
+          const offer = await entry.pc.createOffer();
+          await entry.pc.setLocalDescription(offer);
+          await waitForIceGathering(entry.pc);
+          if (!entry.pc.localDescription) throw new Error("The browser did not create a local description.");
+          offers.push({ offer: entry.pc.localDescription.toJSON(), offer_id: offerId });
+        } catch (error) {
+          this.pendingOffers.delete(entry.announcedOfferId);
+          entry.pc.close();
+          if (error instanceof Error) this.callbacks.onStatus(error.message);
+        }
+      }
+      return offers;
+    } finally {
+      this.announceInFlight = false;
+    }
+  }
+
+  private async handleTrackerMessage(data: Record<string, unknown>): Promise<void> {
+    if (data.info_hash !== this.infoHash || data.peer_id === toBinary(this.peerId)) return;
+    const remoteIdBytes = fromBinary(data.peer_id);
+    if (!remoteIdBytes || remoteIdBytes.length !== 20) return;
+    const remoteId = toHex(remoteIdBytes);
+
+    if (data.answer && data.offer_id) {
+      const offerIdBytes = fromBinary(data.offer_id);
+      if (!offerIdBytes) return;
+      const offerId = toHex(offerIdBytes);
+      const entry = this.pendingOffers.get(offerId);
+      if (!entry || this.peers.has(remoteId)) return;
+      this.pendingOffers.delete(offerId);
+      this.peers.set(remoteId, entry);
+      entry.id = remoteId;
+      try {
+        await entry.pc.setRemoteDescription(data.answer as RTCSessionDescriptionInit);
+        this.publishPeer(entry);
+      } catch {
+        this.removePeer(remoteId);
+      }
+      return;
+    }
+
+    if (data.offer && data.offer_id) {
+      if (this.peers.has(remoteId)) return;
+      const offerIdBytes = fromBinary(data.offer_id);
+      if (!offerIdBytes) return;
+      const entry = this.createPeerEntry(remoteId);
+      this.peers.set(remoteId, entry);
+      try {
+        await entry.pc.setRemoteDescription(data.offer as RTCSessionDescriptionInit);
+        const answer = await entry.pc.createAnswer();
+        await entry.pc.setLocalDescription(answer);
+        await waitForIceGathering(entry.pc);
+        if (!entry.pc.localDescription) throw new Error("The browser did not create an answer.");
+        const socket = [...this.sockets.values()].find((candidate) => candidate.readyState === WebSocket.OPEN);
+        if (!socket) throw new Error("No tracker connection is available to return the answer.");
+        socket.send(JSON.stringify({
+          action: "announce",
+          info_hash: this.infoHash,
+          peer_id: toBinary(this.peerId),
+          to_peer_id: toBinary(remoteIdBytes),
+          offer_id: toBinary(offerIdBytes),
+          answer: entry.pc.localDescription.toJSON(),
+        }));
+        this.publishPeer(entry);
+      } catch (error) {
+        this.removePeer(remoteId);
+        this.callbacks.onStatus(error instanceof Error ? error.message : "Could not answer a peer offer.");
+      }
+    }
+  }
+
+  private createPeerEntry(id: string): PeerEntry {
+    const pc = new RTCPeerConnection({
+      iceServers: this.rtcConfig.iceServers,
+      iceTransportPolicy: this.rtcConfig.iceTransportPolicy,
+    });
+    const entry: PeerEntry = {
+      id,
+      pc,
+      channel: null,
+      name: "Connecting peer",
+      stream: new MediaStream(),
+    };
+    this.localStream?.getTracks().forEach((track) => pc.addTrack(track, this.localStream as MediaStream));
+    pc.ontrack = (event) => {
+      const stream = event.streams[0];
+      if (stream) {
+        entry.stream = stream;
+      } else if (!entry.stream.getTracks().some((track) => track.id === event.track.id)) {
+        entry.stream.addTrack(event.track);
+      }
+      this.publishPeer(entry);
+    };
+    pc.ondatachannel = (event) => {
+      entry.channel = event.channel;
+      this.bindDataChannel(entry, event.channel);
+    };
+    pc.onconnectionstatechange = () => {
+      this.publishPeer(entry);
+      if (pc.connectionState === "failed" || pc.connectionState === "closed") this.removePeer(entry.id);
+    };
+    return entry;
+  }
+
+  private bindDataChannel(entry: PeerEntry, channel: RTCDataChannel): void {
+    channel.onopen = () => {
+      channel.send(JSON.stringify({ type: "hello", peerId: toHex(this.peerId), name: this.displayName }));
+      this.publishPeer(entry);
+      this.callbacks.onStatus("Peer-to-peer data channel connected.");
+    };
+    channel.onmessage = (event) => {
+      const data = safeJson(event.data);
+      if (!data || typeof data.type !== "string") return;
+      if (data.type === "hello") {
+        if (typeof data.name === "string") entry.name = data.name.slice(0, 48);
+        this.publishPeer(entry);
+      } else if (data.type === "chat") {
+        if (
+          typeof data.id === "string" &&
+          typeof data.author === "string" &&
+          typeof data.body === "string" &&
+          typeof data.sentAt === "string"
+        ) {
+          this.callbacks.onMessage({
+            id: data.id,
+            peerId: entry.id,
+            author: data.author.slice(0, 48),
+            body: data.body.slice(0, 1000),
+            sentAt: new Date(data.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          });
+        }
+      } else if (data.type === "leave") {
+        this.removePeer(entry.id);
+      }
+    };
+    channel.onclose = () => this.publishPeer(entry);
+    channel.onerror = () => this.callbacks.onStatus(`Peer data channel error: ${entry.id.slice(0, 8)}`);
+  }
+
+  private publishPeer(entry: PeerEntry): void {
+    if (!entry.id.startsWith("pending-")) {
+      this.callbacks.onPeer({
+        id: entry.id,
+        name: entry.name,
+        stream: entry.stream.getTracks().length > 0 ? entry.stream : null,
+        state: entry.pc.connectionState,
+      });
+    }
+  }
+
+  private removePeer(id: string): void {
+    const entry = this.peers.get(id);
+    if (!entry) return;
+    this.peers.delete(id);
+    try {
+      entry.channel?.close();
+      entry.pc.close();
+    } catch {
+      // Already closed.
+    }
+    this.callbacks.onPeerLeft(id);
+  }
+}
