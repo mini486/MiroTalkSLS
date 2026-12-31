@@ -7,12 +7,12 @@ export const Route = createFileRoute("/")({
       { title: "MiroTalkSLS · Direct browser meetings" },
       {
         name: "description",
-        content: "A local-first WebRTC meeting interface with configurable rendezvous adapters and honest signaling status.",
+        content: "An SLS browser meeting interface with configurable rendezvous adapters and clear signaling status.",
       },
       { property: "og:title", content: "MiroTalkSLS · Direct browser meetings" },
       {
         property: "og:description",
-        content: "Meet directly with peer-to-peer media, modular signaling settings, and local device previews.",
+        content: "Meet with SLS, modular signaling settings, and local device previews.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
