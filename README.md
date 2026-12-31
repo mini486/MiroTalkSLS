@@ -32,6 +32,11 @@ bun run test
 bun run build
 ```
 
+## デプロイ・構成ドキュメント
+
+- [Render / Supabase 公開手順](docs/RENDER_SUPABASE_DEPLOYMENT.md)
+- [アーキテクチャと実装状況](docs/ARCHITECTURE_STATUS.md)
+
 ## Supabase の設定
 
 1. Supabase でプロジェクトを作成します。
