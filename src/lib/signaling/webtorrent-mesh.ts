@@ -331,9 +331,8 @@ export class WebTorrentMesh {
         await entry.pc.setLocalDescription(answer);
         await waitForIceGathering(entry.pc);
         if (!entry.pc.localDescription) throw new Error("The browser did not create an answer.");
-        const socket = [...this.sockets.values()].find((candidate) => candidate.readyState === WebSocket.OPEN);
-        if (!socket) throw new Error("No tracker connection is available to return the answer.");
-        socket.send(JSON.stringify({
+        if (sourceSocket.readyState !== WebSocket.OPEN) throw new Error("The tracker connection closed before the answer could be returned.");
+        sourceSocket.send(JSON.stringify({
           action: "announce",
           info_hash: this.infoHash,
           peer_id: toBinary(this.peerId),
