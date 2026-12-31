@@ -203,8 +203,8 @@ export function SettingsDialog({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="webtorrent">WebTorrent trackers</SelectItem>
-                  <SelectItem value="nostr">Nostr relays · planned</SelectItem>
-                  <SelectItem value="mqtt">MQTT over WebSocket · planned</SelectItem>
+                  <SelectItem value="nostr" disabled>Nostr relays · planned</SelectItem>
+                  <SelectItem value="mqtt" disabled>MQTT over WebSocket · planned</SelectItem>
                 </SelectContent>
               </Select>
               <p className="text-xs leading-5 text-muted-foreground">{createSignalingAdapter(draft.adapter).description}</p>
@@ -267,7 +267,7 @@ export function SettingsDialog({
               <div>
                 <p className="text-sm font-medium">WebRTC ICE configuration</p>
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                  STUN can help with direct connectivity. Some NATs and firewalls require TURN; a TURN URL and credentials can be added here for a future peer session.
+                  STUN can help with direct connectivity. Some NATs and firewalls require TURN; configured ICE servers are applied to new WebRTC peer connections in this meeting.
                 </p>
               </div>
             </div>
@@ -317,7 +317,7 @@ export function SettingsDialog({
               </div>
               <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                 <div><dt className="text-xs text-muted-foreground">Room</dt><dd className="mt-1 font-mono text-xs">{roomCode}</dd></div>
-                <div><dt className="text-xs text-muted-foreground">Remote signaling</dt><dd className="mt-1 text-warning">{settings.signaling.adapter === "webtorrent" ? "WebTorrent tracker mesh" : "Adapter not implemented"}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Remote signaling</dt><dd className="mt-1">{settings.signaling.adapter === "webtorrent" ? "WebTorrent tracker mesh" : "Unavailable"}</dd></div>
                 <div><dt className="text-xs text-muted-foreground">Local media</dt><dd className="mt-1">{media.stream ? "Preview active" : "No active stream"}</dd></div>
                 <div><dt className="text-xs text-muted-foreground">Screen share</dt><dd className="mt-1">{media.isScreenSharing ? "Local preview active" : "Off"}</dd></div>
                 <div><dt className="text-xs text-muted-foreground">Configured ICE servers</dt><dd className="mt-1">{settings.webrtc.iceServers.length}</dd></div>
