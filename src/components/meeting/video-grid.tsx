@@ -16,16 +16,16 @@ export function VideoGrid({ media, displayName, peers }: VideoGridProps) {
       <LocalVideo
         stream={media.stream}
         label={displayName.trim() || "You"}
-        subtitle={media.isScreenSharing ? "Screen share · P2P source" : "Your device"}
+        subtitle={media.isScreenSharing ? "Screen share" : "Your device"}
         mirror={!media.isScreenSharing}
-        className="min-h-56"
+        className="min-h-56 overflow-hidden rounded-2xl border border-white/10 shadow-lg shadow-black/20"
       />
       {connectedPeers.map((peer) => (
         <LocalVideo
           key={peer.id}
           stream={peer.stream}
           label={peer.name}
-          subtitle="Direct WebRTC peer"
+          subtitle="Connected participant"
           muted={false}
           className="min-h-56"
         />
