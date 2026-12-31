@@ -1,68 +1,77 @@
 # MiroTalkSLS
 
-MiroTalkSLS is an early browser-first peer-to-peer meeting project.
+MiroTalkSLS は、ブラウザ同士が WebRTC で直接接続することを目指す、ブラウザ中心の P2P ミーティングプロジェクトです。
 
-Browsers are intended to use configurable public WebTorrent WebSocket trackers, Nostr relays, or MQTT-over-WebSocket brokers as rendezvous/signaling transports, then attempt direct WebRTC connections. These services are not intended to relay audio or video.
+WebTorrent WebSocket トラッカー、Nostr リレー、MQTT over WebSocket ブローカーを「待ち合わせ場所」として利用し、シグナリング後にブラウザ間の直接接続を確立する構成を目指しています。これらのサービスは音声・映像を中継するメディアサーバーではありません。
 
-> **Development status:** this repository currently provides the meeting UI, local device preview, room navigation, optional Supabase room metadata creation, WebRTC configuration controls, and WebSocket endpoint reachability probes. It does **not** yet implement verified WebTorrent/Nostr/MQTT message exchange, remote peer discovery, SDP/ICE signaling, remote media, or end-to-end chat. Do not use it for sensitive meetings.
+> **現在の開発状況:** ルーム画面、ローカルカメラ・マイクのプレビュー、ルームコード、Supabase による任意のルームメタデータ保存、WebRTC 設定画面、WebSocket 到達性チェックまで実装しています。一方、WebTorrent / Nostr / MQTT の実際のシグナリング通信、リモート参加者の発見、SDP / ICE の交換、リモート映像・音声、リモートチャットはまだ実装されていません。現段階では実際の会議や機密性の高い用途に使用しないでください。
 
-## Stack
+## 技術構成
 
-- React + TypeScript + Vite
+- React / TypeScript / Vite
 - TanStack Router
-- WebRTC browser APIs (local media preview only in this milestone)
-- Optional Supabase storage for non-sensitive room metadata
-- Render Static Site hosting
-- PWA manifest and SVG app branding
+- ブラウザ標準の WebRTC API（現時点ではローカルメディアのプレビューのみ）
+- Supabase（機密情報を含まないルームメタデータ用・任意）
+- Render Static Site
+- PWA マニフェストとアプリアイコン
 
-## Local development
+## ローカル開発
 
-Requires Bun (the repository includes `bun.lock`).
+Bun を使用します。リポジトリには `bun.lock` が含まれています。
 
 ```bash
 bun install --frozen-lockfile
 bun run dev
 ```
 
-Checks:
+検証コマンド:
 
 ```bash
+bun run typecheck
 bun run test
 bun run build
 ```
 
-The current repository has a pre-existing set of formatting/lint warnings. Do not run a broad auto-format over unrelated UI files as part of a feature change.
+## Supabase の設定
 
-## Supabase
+1. Supabase でプロジェクトを作成します。
+2. SQL Editor で `supabase/migrations/20261231000000_initial_schema.sql` を実行します。
+3. Render の環境変数に `VITE_SUPABASE_URL` と `VITE_SUPABASE_ANON_KEY` を設定します。
+4. `service_role` キーはブラウザ側のコードや `VITE_*` 環境変数に絶対に設定しないでください。
 
-1. Create a Supabase project.
-2. Run `supabase/migrations/20261231000000_initial_schema.sql` in the Supabase SQL Editor.
-3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the Render environment.
-4. Never expose a service-role key in browser code.
+Supabase が設定されている場合、新しいルームの作成時にルームコードと短いタイトルだけを `create_room_metadata` RPC 経由で保存します。Supabase が未設定でもアプリは動作します。ブラウザからテーブルへの直接読み書きは許可していません。
 
-When configured, creating a room attempts to save only its code and a short title through the `create_room_metadata` RPC. The app continues to work if Supabase is not configured. Browser clients do not receive direct table read/write access. Do not store SDP, ICE candidates, media, private keys, or chat messages in Supabase. Add server-side abuse controls before opening this anonymous RPC to broad public use.
+SDP、ICE candidate、音声・映像、秘密鍵、チャット本文は Supabase に保存しないでください。匿名 RPC を一般公開する前に、サーバー側の不正利用対策やレート制限を追加してください。
 
-## Render
+## Render へのデプロイ
 
-Create a **Static Site** connected to this repository, or use the included `render.yaml` blueprint:
+GitHub リポジトリを Render の **Static Site** として接続するか、リポジトリ内の `render.yaml` を使って Blueprint を作成してください。
 
-- Build command: `bun install --frozen-lockfile && bun run build`
-- Publish directory: `dist`
+- Build Command: `bun install --frozen-lockfile && bun run build`
+- Publish Directory: `dist`
 
-Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Render only if Supabase is enabled. These are public browser configuration values; never add a service-role key.
+SPA のルート書き換え、セキュリティヘッダー、静的アセットのキャッシュ設定は `render.yaml` に含まれています。
 
-## Network and privacy notes
+Supabase を使う場合のみ、Render の Environment に次の値を設定してください。
 
-- Public rendezvous services are signaling/discovery infrastructure, not media relays.
-- Direct WebRTC connectivity is not guaranteed across all NATs and firewalls.
-- A TURN server may be needed on restrictive networks. TURN relays media and changes the network/privacy model.
-- Do not configure unverified public endpoints as production defaults.
-- WebTorrent, Nostr, and MQTT adapters remain scaffolds; opening a WebSocket endpoint is not proof of protocol compatibility or peer discovery.
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
 
-## UI references
+これらはブラウザに公開される設定値です。秘密鍵や service-role キーを設定しないでください。
 
-The information architecture was informed by:
+## ネットワークとプライバシー
+
+- 公開トラッカーやリレー、ブローカーは待ち合わせ・シグナリング用途であり、メディア中継サーバーではありません。
+- NAT やファイアウォールの状況によっては、ブラウザ同士の直接接続に失敗することがあります。
+- TURN サーバーが必要になるネットワークもあります。TURN は音声・映像を中継するため、通信経路とプライバシーモデルが変わります。
+- 接続確認で WebSocket が開いたことは、プロトコル互換性やピア発見が成功したことを意味しません。
+- WebTorrent / Nostr / MQTT の各アダプターは現時点では未実装の土台です。
+
+## UI の参考
+
+UI の情報設計を検討する際、以下のプロジェクトを参考にしています。
+
 - https://github.com/miroslavpejic85/mirotalk
 - https://github.com/miroslavpejic85/mirotalksfu
 
-This project is an independent implementation. Review the upstream licenses and preserve attribution if source code or assets are adapted.
+本プロジェクトは独立した実装です。上流プロジェクトのコードやアセットを取り込む場合は、それぞれのライセンスと帰属表示を確認してください。
