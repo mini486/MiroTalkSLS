@@ -107,6 +107,7 @@ export class WebTorrentMesh {
   private readonly peerId = randomBytes(20);
   private infoHash = "";
   private readonly sockets = new Map<string, WebSocket>();
+  private readonly announcedEndpoints = new Set<string>();
   private readonly peers = new Map<string, PeerEntry>();
   private readonly pendingOffers = new Map<string, PeerEntry>();
   private readonly pendingOfferTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -239,7 +240,7 @@ export class WebTorrentMesh {
       if (this.stopped || socket.readyState !== WebSocket.OPEN) return;
       socket.send(JSON.stringify({
         action: "announce",
-        event: "started",
+        ...(this.announcedEndpoints.has(endpoint) ? {} : { event: "started" }),
         info_hash: this.infoHash,
         peer_id: toBinary(this.peerId),
         left: 0,
