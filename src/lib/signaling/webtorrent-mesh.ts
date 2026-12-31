@@ -200,7 +200,7 @@ export class WebTorrentMesh {
     socket.onmessage = (event: MessageEvent<unknown>) => {
       if (typeof event.data !== "string") return;
       const data = safeJson(event.data);
-      if (!data || data.action !== "announce") return;
+      if (!data || data["action"] !== "announce") return;
       if (data["failure reason"]) {
         this.callbacks.onStatus(`Tracker rejected announce: ${String(data["failure reason"])}`);
         return;
@@ -294,13 +294,13 @@ export class WebTorrentMesh {
   }
 
   private async handleTrackerMessage(data: Record<string, unknown>, sourceSocket: WebSocket): Promise<void> {
-    if (data.info_hash !== this.infoHash || data.peer_id === toBinary(this.peerId)) return;
-    const remoteIdBytes = fromBinary(data.peer_id);
+    if (data["info_hash"] !== this.infoHash || data["peer_id"] === toBinary(this.peerId)) return;
+    const remoteIdBytes = fromBinary(data["peer_id"]);
     if (!remoteIdBytes || remoteIdBytes.length !== 20) return;
     const remoteId = toHex(remoteIdBytes);
 
-    if (data.answer && data.offer_id) {
-      const offerIdBytes = fromBinary(data.offer_id);
+    if (data["answer"] && data["offer_id"]) {
+      const offerIdBytes = fromBinary(data["offer_id"]);
       if (!offerIdBytes) return;
       const offerId = toHex(offerIdBytes);
       const entry = this.pendingOffers.get(offerId);
@@ -312,7 +312,7 @@ export class WebTorrentMesh {
       this.peers.set(remoteId, entry);
       entry.id = remoteId;
       try {
-        await entry.pc.setRemoteDescription(data.answer as RTCSessionDescriptionInit);
+        await entry.pc.setRemoteDescription(data["answer"] as RTCSessionDescriptionInit);
         this.publishPeer(entry);
       } catch {
         this.removePeer(remoteId);
@@ -320,14 +320,14 @@ export class WebTorrentMesh {
       return;
     }
 
-    if (data.offer && data.offer_id) {
+    if (data["offer"] && data["offer_id"]) {
       if (this.peers.has(remoteId)) return;
-      const offerIdBytes = fromBinary(data.offer_id);
+      const offerIdBytes = fromBinary(data["offer_id"]);
       if (!offerIdBytes) return;
       const entry = this.createPeerEntry(remoteId);
       this.peers.set(remoteId, entry);
       try {
-        await entry.pc.setRemoteDescription(data.offer as RTCSessionDescriptionInit);
+        await entry.pc.setRemoteDescription(data["offer"] as RTCSessionDescriptionInit);
         const answer = await entry.pc.createAnswer();
         await entry.pc.setLocalDescription(answer);
         await waitForIceGathering(entry.pc);
@@ -390,26 +390,26 @@ export class WebTorrentMesh {
     };
     channel.onmessage = (event) => {
       const data = safeJson(event.data);
-      if (!data || typeof data.type !== "string") return;
-      if (data.type === "hello") {
-        if (typeof data.name === "string") entry.name = data.name.slice(0, 48);
+      if (!data || typeof data["type"] !== "string") return;
+      if (data["type"] === "hello") {
+        if (typeof data["name"] === "string") entry.name = data["name"].slice(0, 48);
         this.publishPeer(entry);
-      } else if (data.type === "chat") {
+      } else if (data["type"] === "chat") {
         if (
-          typeof data.id === "string" &&
-          typeof data.author === "string" &&
-          typeof data.body === "string" &&
-          typeof data.sentAt === "string"
+          typeof data["id"] === "string" &&
+          typeof data["author"] === "string" &&
+          typeof data["body"] === "string" &&
+          typeof data["sentAt"] === "string"
         ) {
           this.callbacks.onMessage({
-            id: data.id,
+            id: data["id"],
             peerId: entry.id,
-            author: data.author.slice(0, 48),
-            body: data.body.slice(0, 1000),
-            sentAt: new Date(data.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            author: data["author"].slice(0, 48),
+            body: data["body"].slice(0, 1000),
+            sentAt: new Date(data["sentAt"]).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
           });
         }
-      } else if (data.type === "leave") {
+      } else if (data["type"] === "leave") {
         this.removePeer(entry.id);
       }
     };
