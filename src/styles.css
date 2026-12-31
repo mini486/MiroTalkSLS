@@ -156,3 +156,25 @@
     color: var(--color-foreground);
   }
 }
+
+@layer components {
+  .landing-grid::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto auto 4%;
+    width: min(42rem, 80vw);
+    height: 32rem;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, oklch(0.86 0.22 130 / 9%), transparent 68%);
+    filter: blur(18px);
+    z-index: -1;
+  }
+
+  .landing-grid > * {
+    min-width: 0;
+  }
+
+  ::selection {
+    background: oklch(0.86 0.22 130 / 30%);
+  }
+}
