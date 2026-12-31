@@ -16,6 +16,7 @@ import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { generateRoomCode, isValidRoomCode, normalizeRoomCode } from "@/lib/room-code";
+import { createRoomMetadata } from "@/lib/room-metadata";
 
 export function LandingPage() {
   const navigate = useNavigate();
@@ -24,6 +25,15 @@ export function LandingPage() {
 
   const createRoom = () => {
     const roomId = generateRoomCode();
+
+    // Room metadata is optional. The meeting remains usable without Supabase;
+    // signaling payloads and media are never sent to the database.
+    void createRoomMetadata({ roomCode: roomId, title: "MiroTalkSLS meeting" }).then((result) => {
+      if (result.error) {
+        console.warn("Room metadata could not be saved:", result.error);
+      }
+    });
+
     void navigate({ to: "/room/$roomId", params: { roomId } });
   };
 
