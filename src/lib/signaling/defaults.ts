@@ -25,8 +25,7 @@ export function isSignalingKind(value: string): value is SignalingKind {
 
 export function parseEndpointList(value: string): string[] {
   return value
-    .split(/\r?
-/)
+    .split(/\r?\n/)
     .map((endpoint) => endpoint.trim())
     .filter((endpoint) => endpoint.length > 0);
 }
