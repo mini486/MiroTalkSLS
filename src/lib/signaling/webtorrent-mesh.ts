@@ -202,7 +202,7 @@ export class WebTorrentMesh {
         this.callbacks.onStatus(`Tracker rejected announce: ${String(data["failure reason"])}`);
         return;
       }
-      void this.handleTrackerMessage(data);
+      void this.handleTrackerMessage(data, socket);
     };
     socket.onerror = () => {
       this.callbacks.onStatus(`Tracker connection error: ${endpoint}`);
@@ -282,7 +282,7 @@ export class WebTorrentMesh {
     }
   }
 
-  private async handleTrackerMessage(data: Record<string, unknown>): Promise<void> {
+  private async handleTrackerMessage(data: Record<string, unknown>, sourceSocket: WebSocket): Promise<void> {
     if (data.info_hash !== this.infoHash || data.peer_id === toBinary(this.peerId)) return;
     const remoteIdBytes = fromBinary(data.peer_id);
     if (!remoteIdBytes || remoteIdBytes.length !== 20) return;
