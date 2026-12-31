@@ -173,7 +173,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
               statusLooksConnected ? "bg-primary/10 text-primary" : "bg-warning/10 text-warning",
             )}>
               <span className={cn("h-1.5 w-1.5 rounded-full", statusLooksConnected ? "bg-primary" : "bg-warning")} />
-              {connectedCount > 0 ? `${connectedCount} peer${connectedCount === 1 ? "" : "s"} connected` : "Finding participants"}
+              {connectedCount > 0 ? `${connectedCount} participant${connectedCount === 1 ? "" : "s"} connected` : "Finding participants"}
             </span>
             <Button variant="ghost" size="sm" onClick={() => void copyInvite()}>
               <Copy className="h-4 w-4" />
@@ -199,7 +199,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
             <div className="flex items-start gap-3">
               <Wifi className={cn("mt-0.5 h-5 w-5 shrink-0", statusLooksConnected ? "text-primary" : "text-warning")} />
               <div>
-                <p className="text-sm font-medium text-foreground">{statusLooksConnected ? "SLS connection active" : "Searching for peers"}</p>
+                <p className="text-sm font-medium text-foreground">{statusLooksConnected ? "SLS connection active" : "Searching for participants"}</p>
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">{signalingStatus}</p>
               </div>
             </div>
