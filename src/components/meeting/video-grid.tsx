@@ -9,6 +9,7 @@ interface VideoGridProps {
   profileAvatar?: string | null;
   peers: MeshPeer[];
   handRaised: boolean;
+  onActiveSpeakerChange: (peerId: string | null) => void;
 }
 
 const GAP = 8;
@@ -27,7 +28,7 @@ export function fitTiles(width: number, height: number, count: number) {
   return Math.max(0, Math.floor(best) - 1);
 }
 
-export function VideoGrid({ media, displayName, profileAvatar = null, peers, handRaised }: VideoGridProps) {
+export function VideoGrid({ media, displayName, profileAvatar = null, peers, handRaised, onActiveSpeakerChange }: VideoGridProps) {
   const connected = peers.filter((peer) => peer.state === "connected");
   const count = connected.length + 1;
   const ref = useRef<HTMLDivElement>(null);
@@ -95,6 +96,10 @@ export function VideoGrid({ media, displayName, profileAvatar = null, peers, han
       void context.close().catch(() => undefined);
     };
   }, [media.stream, peers]);
+
+  useEffect(() => {
+    onActiveSpeakerChange(activeSpeaker);
+  }, [activeSpeaker, onActiveSpeakerChange]);
 
   useEffect(() => {
     const element = ref.current;

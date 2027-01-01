@@ -79,6 +79,7 @@ interface ChatWindowProps {
   onClearWhiteboard: () => void;
   onUndoWhiteboard: () => void;
   dmReadCounts: Record<string, number>;
+  activeSpeakerId: string | null;
   onMarkDmRead: (peerId: string, count: number) => void;
   media: LocalMediaController;
   peers: MeshPeer[];
@@ -495,6 +496,7 @@ export function ChatWindow(props: ChatWindowProps) {
     {
       id: "local",
       name: `${props.displayName.trim() || "You"} (me)`,
+      isSpeaking: props.activeSpeakerId === "local",
       avatar: props.profileAvatar ?? null,
       mic: Boolean(media.stream) && media.audioEnabled,
       cam: Boolean(media.stream) && (media.videoEnabled || media.isScreenSharing),
@@ -508,6 +510,7 @@ export function ChatWindow(props: ChatWindowProps) {
     ...connected.map((peer) => ({
       id: peer.id,
       name: peer.name,
+      isSpeaking: props.activeSpeakerId === peer.id,
       avatar: peer.avatar ?? null,
       mic: peer.audioEnabled ?? false,
       cam: Boolean(peer.videoEnabled || peer.screenSharing),
@@ -615,7 +618,7 @@ export function ChatWindow(props: ChatWindowProps) {
               >
                 {person.avatar ? <img src={person.avatar} alt="" /> : getAvatarInitials(person.name)}
               </span>
-              <span className="mt-person-name">{person.name}{person.handRaised ? <span className="mt-hand-raised-inline" title="Raised hand"> ✋</span> : null}</span>
+              <span className="mt-person-name">{person.name}{person.handRaised ? <span className="mt-hand-raised-inline" title="Raised hand"> ✋</span> : null}{person.isSpeaking ? <span className="mt-speaking-inline"> 発言中</span> : null}</span>
               <>
             <Fa icon={person.mic ? "microphone" : "microphone-slash"} className={cn(!person.mic && "is-off")} />
             <Fa icon={person.cam ? "video" : "video-slash"} className={cn(!person.cam && "is-off")} />
