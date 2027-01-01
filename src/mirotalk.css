@@ -1662,3 +1662,48 @@
 }
 .mt-poll-builder-actions button.is-primary { border-color: #6ee7b7; background: #1d805044; color: #d1fae5; }
 .mt-poll-builder-actions button:disabled { opacity: .4; cursor: not-allowed; }
+
+
+/* Shared meeting notes workspace. */
+.mt-shared-notes-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: #202124;
+}
+.mt-shared-notes-panel > header { flex: none; }
+.mt-shared-notes-panel > p {
+  margin: 0;
+  padding: 10px 14px 0;
+  color: #a1a1aa;
+  font-size: 11px;
+}
+.mt-shared-notes-panel > textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  resize: none;
+  padding: 14px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #f4f4f5;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.mt-shared-notes-panel > textarea::placeholder { color: #777780; }
+.mt-shared-notes-panel > footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  border-top: 1px solid #ffffff18;
+  color: #92929d;
+  font-size: 10px;
+}
+@media (max-width: 760px) {
+  .mt-msger.view-notes .mt-sidebar { display: none; }
+  .mt-msger.view-notes .mt-chat { display: flex; width: 100%; border-left: 0; }
+}
