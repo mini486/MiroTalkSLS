@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { LocalMediaController } from "@/hooks/use-local-media";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/lib/language";
 import { DeviceSelect } from "./device-select";
 import { Fa } from "./fa";
 import type { SettingsTab } from "./settings-dialog";
@@ -24,6 +25,7 @@ export function PreCall({
   onExit,
   onOpenSettings,
 }: PreCallProps) {
+  const { t } = useLanguage();
   const [mirror, setMirror] = useState(true);
   const [error, setError] = useState("");
   const { startPreview, stream } = media;
@@ -39,7 +41,7 @@ export function PreCall({
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!displayName.trim()) {
-      setError("Please enter your name");
+      setError(t("Please enter your name"));
       return;
     }
     onJoin();
@@ -64,7 +66,7 @@ export function PreCall({
               autoPlay
               playsInline
               muted
-              aria-label="Camera preview"
+              aria-label={t("Camera preview")}
               className={cn(
                 mirror && !media.isScreenSharing && "-scale-x-100",
                 !camOn && "invisible",
@@ -75,8 +77,8 @@ export function PreCall({
                 <span className="mt-avatar">
                   <Fa icon="video-slash" />
                 </span>
-                <strong>{media.isStarting ? "Requesting devices…" : "Camera is off"}</strong>
-                <small>Click to turn on camera</small>
+                <strong>{media.isStarting ? t("Requesting devices…") : t("Camera is off")}</strong>
+                <small>{t("Click to turn on camera")}</small>
               </button>
             ) : null}
           </div>
@@ -136,7 +138,7 @@ export function PreCall({
             ) : null}
           </div>
         </div>
-        <label htmlFor="display-name">Display name</label>
+        <label htmlFor="display-name">{t("Display name")}</label>
         <input
           id="display-name"
           value={displayName}
@@ -145,7 +147,7 @@ export function PreCall({
             setError("");
           }}
           maxLength={32}
-          placeholder="Enter your name"
+          placeholder={t("Enter your name")}
         />
         {error ? (
           <p className="mt-notice" role="alert">
