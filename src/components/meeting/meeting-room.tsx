@@ -69,6 +69,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   const [docked, setDocked] = useState(false);
   const [dockWidth, setDockWidth] = useState(() => readWidth("mt_dock_width", 360));
   const [readCount, setReadCount] = useState(0);
+  const [dmReadCounts, setDmReadCounts] = useState<Record<string, number>>({});
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [fileTransferProgress, setFileTransferProgress] = useState<number | null>(null);
   const [peers, setPeers] = useState<MeshPeer[]>([]);
@@ -320,7 +321,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   }
 
   const connectedCount = peers.filter((peer) => peer.state === "connected").length;
-  const unread = messages.slice(readCount).filter((message) => message.isRemote).length;
+  const unread = messages.slice(readCount).filter((message) => message.isRemote && !message.directPeerId).length;
   const micOn = Boolean(media.stream) && media.audioEnabled;
   const camOn = Boolean(media.stream) && (media.videoEnabled || media.isScreenSharing);
   const toggleMedia = (action: () => void) => () => {
@@ -461,12 +462,15 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           onClear={() => {
             setMessages([]);
             setReadCount(0);
+            setDmReadCounts({});
           }}
           displayName={displayName}
           profileAvatar={profileAvatar}
           handRaised={handRaised}
           sharedNotes={sharedNotes.content}
           onSharedNotesChange={updateSharedNotes}
+          dmReadCounts={dmReadCounts}
+          onMarkDmRead={(peerId, count) => setDmReadCounts((current) => current[peerId] === count ? current : { ...current, [peerId]: count })}
           media={media}
           peers={peers}
         />
