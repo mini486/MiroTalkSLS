@@ -209,12 +209,18 @@ export function ChatWindow(props: ChatWindowProps) {
   const [gifError, setGifError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [maximized, setMaximized] = useState(false);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(() => readWidth("mt_sidebar_width", 300));
   const windowRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const connected = peers.filter((peer) => peer.state === "connected");
+  const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
+  const filteredMessages = normalizedSearch
+    ? messages.filter((message) => [message.author, message.body, message.attachmentName ?? ""].some((value) => value.toLocaleLowerCase().includes(normalizedSearch)))
+    : messages;
 
   useEffect(() => {
     globalThis.localStorage?.setItem("mt_sidebar_width", String(sidebarWidth));
@@ -475,6 +481,14 @@ export function ChatWindow(props: ChatWindowProps) {
           ) : null}
           <button
             type="button"
+            onClick={() => { setSearchOpen((value) => !value); setSearchQuery(""); }}
+            aria-label="Search messages"
+            aria-expanded={searchOpen}
+          >
+            <Fa icon="magnifying-glass" />
+          </button>
+          <button
+            type="button"
             onClick={() => setMenuOpen((value) => !value)}
             aria-label={t("Chat options")}
             aria-expanded={menuOpen}
@@ -504,6 +518,20 @@ export function ChatWindow(props: ChatWindowProps) {
           ) : null}
         </header>
 
+        {searchOpen ? (
+          <div className="mt-chat-search">
+            <Fa icon="magnifying-glass" />
+            <input
+              autoFocus
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="メッセージを検索..."
+              aria-label="Search messages"
+            />
+            {searchQuery ? <small>{filteredMessages.length} 件</small> : null}
+            <button type="button" onClick={() => { setSearchOpen(false); setSearchQuery(""); }} aria-label="Close search"><Fa icon="xmark" /></button>
+          </div>
+        ) : null}
         <div ref={listRef} className="mt-messages" aria-live="polite">
           {messages.length === 0 ? (
             <div className="mt-empty">
@@ -511,8 +539,10 @@ export function ChatWindow(props: ChatWindowProps) {
               <h5>{t("Start Conversation")}</h5>
               <p>{t("There are no messages here yet. Start a conversation by sending a message.")}</p>
             </div>
+          ) : filteredMessages.length === 0 ? (
+            <div className="mt-empty"><Fa icon="magnifying-glass" /><h5>見つかりません</h5><p>検索条件に一致するメッセージはありません。</p></div>
           ) : (
-            messages.map((message) => (
+            filteredMessages.map((message) => (
               <article key={message.id} className={message.isRemote ? "mt-msg" : "mt-msg is-mine"}>
                 <span className="mt-person-avatar" style={getAvatarStyle(message.author)}>
                   {getAvatarInitials(message.author)}
