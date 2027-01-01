@@ -142,7 +142,6 @@ export class WebTorrentMesh {
     this.roomCode = options.roomCode;
     this.displayName = options.displayName.trim().slice(0, 48) || "Guest";
     this.profileAvatar = options.profileAvatar ?? null;
-    this.profileAvatar = options.profileAvatar ?? null;
     this.localStream = options.localStream;
     this.rtcConfig = options.rtcConfig;
     this.callbacks = options.callbacks;
