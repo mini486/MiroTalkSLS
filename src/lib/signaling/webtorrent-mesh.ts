@@ -249,7 +249,7 @@ function parseWhiteboardStroke(value: unknown): MeshWhiteboardStroke | null {
     if (typeof x !== "number" || !Number.isFinite(x) || x < 0 || x > 1000 || typeof y !== "number" || !Number.isFinite(y) || y < 0 || y > 600) return null;
     normalized.push({ x, y });
   }
-  return { id, peerId, color, points: normalized, ...(hasText ? { text: text.trim() } : {}), ...(shape !== undefined ? { shape: shape as MeshWhiteboardStroke["shape"] } : {}) };
+  return { id, peerId, color, points: normalized, ...(hasText ? { text: text.trim() } : {}), ...(shape !== undefined ? { shape: shape as NonNullable<MeshWhiteboardStroke["shape"]> } : {}) };
 }
 
 function safeJson(value: unknown): Record<string, unknown> | null {
