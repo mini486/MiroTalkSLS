@@ -19,7 +19,7 @@ export function GeminiAssistant({ onClose }: { onClose: () => void }) {
     setError("");
     setBusy(true);
     try {
-      const endpoint = import.meta.env.VITE_GEMINI_API_URL;
+      const endpoint = import.meta.env["VITE_GEMINI_API_URL"];
       if (!endpoint) throw new Error("The assistant API has not been configured yet.");
       const response = await fetch(endpoint, {
         method: "POST",
@@ -28,7 +28,7 @@ export function GeminiAssistant({ onClose }: { onClose: () => void }) {
       });
       const data: { answer?: string; error?: string } = await response.json();
       if (!response.ok || !data.answer) throw new Error(data.error || "Gemini request failed.");
-      setMessages((current) => [...current, { role: "model", text: data.answer as string }].slice(-12));
+      setMessages((current) => [...current, { role: "model" as const, text: data.answer as string }].slice(-12));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Something went wrong.");
     } finally {
