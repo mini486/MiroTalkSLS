@@ -542,9 +542,6 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           whiteboardStrokes={whiteboardStrokes}
           onWhiteboardStroke={addWhiteboardStroke}
           onClearWhiteboard={clearWhiteboard}
-          whiteboardStrokes={whiteboardStrokes}
-          onWhiteboardStroke={addWhiteboardStroke}
-          onClearWhiteboard={clearWhiteboard}
           dmReadCounts={dmReadCounts}
           onMarkDmRead={markDmRead}
           media={media}
