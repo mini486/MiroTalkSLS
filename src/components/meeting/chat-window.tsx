@@ -328,6 +328,17 @@ export function ChatWindow(props: ChatWindowProps) {
     finally { setGifLoading(false); }
   };
 
+  const exportSharedNotes = () => {
+    if (!notesDraft.trim()) return;
+    const blob = new Blob([notesDraft], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `meeting-notes-${new Date().toISOString().slice(0, 10)}.txt`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   const save = () => {
     const text = messages
       .map((message) => `[${message.sentAt}] ${message.author}: ${message.body}`)
@@ -495,6 +506,7 @@ export function ChatWindow(props: ChatWindowProps) {
             <header className="mt-msger-header">
               <div><span className="mt-label">COLLABORATION</span><h3>共同メモ</h3></div>
               <button type="button" className="mt-narrow-only" onClick={() => props.onViewChange("people")} aria-label="Show participants"><Fa icon="users" /></button>
+              <button type="button" className="mt-notes-export" onClick={exportSharedNotes} disabled={!notesDraft.trim()} aria-label="Download shared notes" title="メモをダウンロード"><Fa icon="download" /></button>
             </header>
             <p>ここに書いた内容は、接続中の参加者に自動で共有されます。</p>
             <textarea value={notesDraft} maxLength={10_000} onChange={(event) => setNotesDraft(event.target.value)} placeholder="会議のメモ、決定事項、次のアクション..." aria-label="Shared meeting notes" />
