@@ -1260,11 +1260,11 @@
 /* Gemini shortcut at the top of the participant / DM list. */
 .mt-gemini-item {
   width: 100%;
-  border: 1px solid #8e75b233;
-  background: linear-gradient(105deg, #8e75b21c, #4285f41a);
+  border: 0;
+  background: #3d3d42;
 }
 .mt-gemini-item:hover {
-  background: linear-gradient(105deg, #8e75b233, #4285f433);
+  background: #3d3d42;
 }
 .mt-gemini-avatar {
   background: #ffffff;
@@ -1287,4 +1287,25 @@
   font-size: 10px;
   letter-spacing: .01em;
   text-transform: none;
+}
+
+
+/* Gemini uses the existing chat column instead of a separate floating window. */
+.mt-ai-panel.is-inline {
+  position: relative;
+  z-index: auto;
+  inset: auto;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.mt-ai-panel.is-inline .mt-ai-header {
+  min-height: 68px;
+}
+.mt-ai-panel.is-inline .mt-ai-composer {
+  border-top: 0.5px solid #ffffff2e;
 }
