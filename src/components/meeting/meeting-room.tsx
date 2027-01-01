@@ -548,10 +548,22 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         >
           <Icon name={copied ? "check" : "user-plus"} />
         </button>
+        <div className="mt-split mt-board-split">
         <button type="button" onClick={() => openSettings("signaling")} aria-label={t("Settings")}
           title={t("Settings")}>
           <Icon name="settings" />
         </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger className="mt-chevron" aria-label={t("Open whiteboard")}>
+              <Icon name="chevron-up" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="top" sideOffset={12} align="end" className="mt-board-menu">
+              <DropdownMenuItem onSelect={() => { setPanelOpen(true); setView("whiteboard"); }}>
+                <Icon name="whiteboard" /> {t("Whiteboard")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
         <button type="button" className="is-exit" onClick={leaveRoom} aria-label={t("Leave meeting")}
           title={t("Leave meeting")}>
           <Icon name="leave-call" />
@@ -590,8 +602,6 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           displayName={displayName}
           profileAvatar={profileAvatar}
           handRaised={handRaised}
-          sharedNotes={sharedNotes.content}
-          onSharedNotesChange={updateSharedNotes}
           whiteboardStrokes={whiteboardStrokes}
           whiteboardCursors={whiteboardCursors}
           onWhiteboardCursor={updateWhiteboardCursor}

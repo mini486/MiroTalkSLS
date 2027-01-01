@@ -39,7 +39,7 @@ export interface ChatMessage {
   editedAt?: string;
 }
 
-export type ChatView = "chat" | "people" | "notes" | "whiteboard";
+export type ChatView = "chat" | "people" | "whiteboard";
 
 interface ChatWindowProps {
   view: ChatView;
@@ -68,8 +68,6 @@ interface ChatWindowProps {
   displayName: string;
   profileAvatar?: string | null;
   handRaised: boolean;
-  sharedNotes: string;
-  onSharedNotesChange: (content: string) => void;
   whiteboardStrokes: MeshWhiteboardStroke[];
   whiteboardCursors: MeshWhiteboardCursor[];
   onWhiteboardCursor: (x: number, y: number, active: boolean) => void;
@@ -275,7 +273,6 @@ export function ChatWindow(props: ChatWindowProps) {
   const [pollOpen, setPollOpen] = useState(false);
   const [pollQuestion, setPollQuestion] = useState("");
   const [pollOptions, setPollOptions] = useState(["", ""]);
-  const [notesDraft, setNotesDraft] = useState(props.sharedNotes);
   const [whiteboardColor, setWhiteboardColor] = useState<string>(WHITEBOARD_COLORS[1] ?? "#6ee7b7");
   const [whiteboardShape, setWhiteboardShape] = useState<"freehand" | "line" | "rectangle" | "ellipse">("freehand");
   const [whiteboardWidth, setWhiteboardWidth] = useState(5);
@@ -366,15 +363,6 @@ export function ChatWindow(props: ChatWindowProps) {
     setDraftStroke(null);
   };
 
-  useEffect(() => {
-    setNotesDraft(props.sharedNotes);
-  }, [props.sharedNotes]);
-
-  useEffect(() => {
-    if (notesDraft === props.sharedNotes) return;
-    const timer = window.setTimeout(() => props.onSharedNotesChange(notesDraft), 450);
-    return () => window.clearTimeout(timer);
-  }, [notesDraft, props.sharedNotes, props.onSharedNotesChange]);
 
   useEffect(() => {
     globalThis.localStorage?.setItem("mt_sidebar_width", String(sidebarWidth));
@@ -480,16 +468,6 @@ export function ChatWindow(props: ChatWindowProps) {
     finally { setGifLoading(false); }
   };
 
-  const exportSharedNotes = () => {
-    if (!notesDraft.trim()) return;
-    const blob = new Blob([notesDraft], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `meeting-notes-${new Date().toISOString().slice(0, 10)}.txt`;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
 
   const save = () => {
     const text = threadMessages
@@ -602,14 +580,6 @@ export function ChatWindow(props: ChatWindowProps) {
             <strong>{t("Room chat")}</strong>
             <small>{t("Message everyone")}</small>
           </span>
-        </button>
-        <button type="button" className="mt-room-item" onClick={() => { setGeminiActive(false); props.onViewChange("notes"); }}>
-          <span className="mt-person-avatar"><Icon name="notes" /></span>
-          <span><strong>{t("Shared notes")}</strong><small>{t("Everyone can edit")}</small></span>
-        </button>
-        <button type="button" className="mt-room-item" onClick={() => { setGeminiActive(false); props.onViewChange("whiteboard"); }}>
-          <span className="mt-person-avatar"><Icon name="whiteboard" /></span>
-          <span><strong>{t("Whiteboard")}</strong><small>{t("Everyone can draw")}</small></span>
         </button>
         <span className="mt-label">{t("Participants")}</span>
         <label className="mt-search">
@@ -736,17 +706,7 @@ export function ChatWindow(props: ChatWindowProps) {
             </svg>
             <footer>{t("Drawings are shared with connected participants in real time.")}</footer>
           </section>
-        ) : view === "notes" ? (
-          <section className="mt-shared-notes-panel">
-            <header className="mt-msger-header">
-              <div><span className="mt-label">{t("Collaboration")}</span><h3>{t("Shared notes")}</h3></div>
-              <button type="button" className="mt-narrow-only" onClick={() => props.onViewChange("people")} aria-label={t("Show participants")}><Icon name="users" /></button>
-              <button type="button" className="mt-notes-export" onClick={exportSharedNotes} disabled={!notesDraft.trim()} aria-label={t("Download notes")} title={t("Download notes")}><Icon name="download" /></button>
-            </header>
-            <p>{t("Anything written here is shared automatically with connected participants.")}</p>
-            <textarea value={notesDraft} maxLength={10_000} onChange={(event) => setNotesDraft(event.target.value)} placeholder={t("Meeting notes, decisions, next actions...")} aria-label={t("Shared notes")} />
-            <footer><span>{t("Shared notes · auto sync")}</span><span>{notesDraft.length.toLocaleString()} / 10,000</span></footer>
-          </section>
+        
         ) : (
           <>
         <header className="mt-msger-header" onPointerDown={drag}>
