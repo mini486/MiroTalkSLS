@@ -20,6 +20,22 @@ export interface MeshChatMessage {
   replyTo?: { author: string; body: string };
 }
 
+export interface MeshPoll {
+  id: string;
+  peerId: string;
+  author: string;
+  question: string;
+  options: string[];
+  sentAt: string;
+}
+
+export interface MeshPollVote {
+  pollId: string;
+  peerId: string;
+  author: string;
+  optionIndex: number;
+}
+
 export interface MeshReaction {
   messageId: string;
   peerId: string;
@@ -44,6 +60,8 @@ export interface WebTorrentMeshCallbacks {
   onPeerLeft: (peerId: string) => void;
   onMessage: (message: MeshChatMessage) => void;
   onReaction: (reaction: MeshReaction) => void;
+  onPoll: (poll: MeshPoll) => void;
+  onPollVote: (vote: MeshPollVote) => void;
   onFile: (file: MeshFileMessage) => void;
 }
 
@@ -255,6 +273,26 @@ export class WebTorrentMesh {
         onProgress?.(Math.round(((peerIndex + (index + 1) / totalChunks) / targets.length) * 100));
       }
       await send({ type: "file-end", id });
+    }
+  }
+
+  sendPoll(question: string, options: string[]): string {
+    const normalizedQuestion = question.trim().slice(0, 200);
+    const normalizedOptions = options.map((option) => option.trim().slice(0, 80)).filter(Boolean).slice(0, 4);
+    if (!normalizedQuestion || normalizedOptions.length < 2) throw new Error("A poll needs a question and at least two options.");
+    const id = crypto.randomUUID();
+    const encoded = JSON.stringify({ type: "poll", id, author: this.displayName, question: normalizedQuestion, options: normalizedOptions, sentAt: new Date().toISOString() });
+    for (const peer of this.peers.values()) {
+      if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
+    }
+    return id;
+  }
+
+  sendPollVote(pollId: string, optionIndex: number): void {
+    if (!pollId || pollId.length > 128 || !Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex > 3) return;
+    const encoded = JSON.stringify({ type: "poll-vote", pollId, optionIndex, author: this.displayName });
+    for (const peer of this.peers.values()) {
+      if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
     }
   }
 
@@ -655,6 +693,28 @@ export class WebTorrentMesh {
           ...(replyRecord ? { replyTo: { author: replyRecord["author"] as string, body: replyRecord["body"] as string } } : {}),
           sentAt: new Date(sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
         });
+      } else if (data["type"] === "poll") {
+        const id = data["id"];
+        const author = data["author"];
+        const question = data["question"];
+        const options = data["options"];
+        const sentAt = data["sentAt"];
+        if (
+          typeof id !== "string" || id.length === 0 || id.length > 128 ||
+          typeof author !== "string" || author.length === 0 || author.length > 48 ||
+          typeof question !== "string" || question.trim().length === 0 || question.length > 200 ||
+          !Array.isArray(options) || options.length < 2 || options.length > 4 ||
+          !options.every((option) => typeof option === "string" && option.trim().length > 0 && option.length <= 80) ||
+          typeof sentAt !== "string" || !Number.isFinite(Date.parse(sentAt)) ||
+          entry.seenMessageIds.has(id)
+        ) return;
+        entry.seenMessageIds.add(id);
+        this.callbacks.onPoll({ id, peerId: entry.id, author: author.trim().slice(0, 48), question: question.trim(), options: options.map((option) => option.trim()), sentAt: new Date(sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
+      } else if (data["type"] === "poll-vote") {
+        const pollId = data["pollId"];
+        const optionIndex = data["optionIndex"];
+        if (typeof pollId !== "string" || pollId.length === 0 || pollId.length > 128 || !Number.isInteger(optionIndex) || (optionIndex as number) < 0 || (optionIndex as number) > 3) return;
+        this.callbacks.onPollVote({ pollId, peerId: entry.id, author: entry.name, optionIndex: optionIndex as number });
       } else if (data["type"] === "reaction") {
         const messageId = data["messageId"];
         const emoji = data["emoji"];
