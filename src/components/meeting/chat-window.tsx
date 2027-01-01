@@ -31,6 +31,7 @@ interface ChatWindowProps {
   onDockWidthChange: (width: number) => void;
   onClose: () => void;
   onInvite: () => void;
+  onGeminiClick: () => void;
   inviteLabel: string;
   messages: ChatMessage[];
   onSend: (body: string) => void;
@@ -246,6 +247,15 @@ export function ChatWindow(props: ChatWindowProps) {
             <Fa icon="xmark" />
           </button>
         </header>
+        <button type="button" className="mt-room-item mt-gemini-item" onClick={props.onGeminiClick}>
+          <span className="mt-person-avatar mt-gemini-avatar">
+            <img src="/google-gemini.svg" alt="" />
+          </span>
+          <span className="mt-gemini-copy">
+            <strong>Gemini</strong>
+            <small>Ask anything</small>
+          </span>
+        </button>
         <span className="mt-label">Room chat</span>
         <button type="button" className="mt-room-item" onClick={() => props.onViewChange("chat")}>
           <span className="mt-person-avatar">
