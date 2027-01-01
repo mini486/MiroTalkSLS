@@ -17,7 +17,8 @@ export function getAvatarStyle(name: string): CSSProperties {
   const blue = (red + green) % 200;
 
   return {
-    backgroundColor: `rgb(${red}, ${green}, ${blue})`,
+    background: `rgb(${red}, ${green}, ${blue})`,
+    backgroundImage: "none",
     color: "#ffffff",
   };
 }
