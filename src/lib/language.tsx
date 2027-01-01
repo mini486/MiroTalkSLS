@@ -3,6 +3,11 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 export type Language = "en" | "ja";
 
 const translations: Record<string, string> = {
+  "Delete for me": "自分の画面から削除",
+  "Delete for everyone": "全員から削除",
+  "Delete this message for everyone?": "このメッセージを全員の画面から削除しますか？",
+  "Reaction": "リアクション",
+  "More": "その他",
   "Open whiteboard": "ホワイトボードを開く",
   "About": "概要",
   "Features": "機能",

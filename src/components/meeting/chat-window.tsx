@@ -1,3 +1,4 @@
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
   useEffect,
   useLayoutEffect,
@@ -87,14 +88,6 @@ const REACTION_EMOJIS = ["👍", "❤️", "😂", "😮", "🎉", "👏"];
 const WHITEBOARD_COLORS = ["#f8fafc", "#6ee7b7", "#60a5fa", "#f472b6", "#facc75"];
 
 /** Reactions travel as emoji between peers; on screen they are drawn as line icons. */
-const REACTION_ICONS: Record<string, [IconName, string]> = {
-  "👍": ["thumbs-up", "Like"],
-  "❤️": ["heart", "Love"],
-  "😂": ["laugh", "Funny"],
-  "😮": ["surprised", "Wow"],
-  "🎉": ["party", "Celebrate"],
-  "👏": ["star", "Great"],
-};
 
 const EMOJIS = [
   "😀",
@@ -290,6 +283,8 @@ export function ChatWindow(props: ChatWindowProps) {
   const [sidebarWidth, setSidebarWidth] = useState(() => readWidth("mt_sidebar_width", 300));
   const windowRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+  const [reactingId, setReactingId] = useState<string | null>(null);
   const whiteboardRef = useRef<SVGSVGElement>(null);
   const lastCursorSentAtRef = useRef(0);
   const lastEraserSentAtRef = useRef(0);
@@ -305,7 +300,7 @@ export function ChatWindow(props: ChatWindowProps) {
     props.onMarkDmRead(activeDmPeerId, count);
   }, [activeDmPeerId, messages, props.onMarkDmRead, view]);
 
-  const pinnedMessage = messages.find((message) => message.isPinned && !message.directPeerId);
+  const pinnedMessage = messages.find((message) => message.isPinned && !message.directPeerId && !hiddenIds.includes(message.id));
   const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
   const filteredMessages = normalizedSearch
     ? threadMessages.filter((message) => [message.author, message.body, message.attachmentName ?? ""].some((value) => value.toLocaleLowerCase().includes(normalizedSearch)))
@@ -818,33 +813,16 @@ export function ChatWindow(props: ChatWindowProps) {
           ) : filteredMessages.length === 0 ? (
             <div className="mt-empty"><Icon name="search" /><h5>{t("Not found")}</h5><p>{t("No messages match your search.")}</p></div>
           ) : (
-            filteredMessages.map((message) => (
-              <article key={message.id} className={message.isRemote ? "mt-msg" : "mt-msg is-mine"}>
-                <span className="mt-person-avatar" style={getAvatarStyle(message.author)}>
-                  {getAvatarInitials(message.author)}
-                </span>
-                <div className="mt-bubble">
-                  <div className="mt-msg-info">
-                    <strong>{message.author}</strong>
-                    <time>{message.sentAt}</time>
-                    {!message.isRemote && message.directPeerId ? <small className="mt-dm-receipt">{t(message.receiptStatus === "read" ? "Read" : message.receiptStatus === "delivered" ? "Delivered" : "Sent")}</small> : null}
-                    <button type="button" className="mt-copy-message" onClick={() => void copyMessage(message)} aria-label={t("Copy message")} title={t("Copy message")}>
-                      <Icon name={copiedMessageId === message.id ? "check" : "copy"} />
-                    </button>
-                    {!message.isRemote ? (
-                      <button type="button" className="mt-delete-message" onClick={() => { if (window.confirm(t("Delete this message?"))) { props.onDelete(message.id, message.directPeerId); if (editingMessageId === message.id) { setEditingMessageId(null); setDraft(""); } } }} aria-label={t("Delete message")} title={t("Delete message")}>
-                        <Icon name="trash" />
-                      </button>
-                    ) : null}
-                    {!message.directPeerId ? <button type="button" className={cn("mt-pin-message", message.isPinned && "is-pinned")} onClick={() => props.onPin(message.id, !message.isPinned)} aria-label={t(message.isPinned ? "Unpin message" : "Pin message")} title={t(message.isPinned ? "Unpin message" : "Pin message")}><Icon name="pin" /></button> : null}
-                    {message.editedAt ? <small className="mt-message-edited">{t("Edited")}</small> : null}
-                    {!message.isRemote && message.body && !message.poll && !message.gifUrl && !message.attachmentUrl ? (
-                      <button type="button" className="mt-edit-message" onClick={() => { setEditingMessageId(message.id); setDraft(message.body); setReplyingTo(null); }} aria-label={t("Edit message")} title={t("Edit message")}><Icon name="pencil" /></button>
-                    ) : null}
-                    <button type="button" className="mt-reply-button" onClick={() => setReplyingTo({ author: message.author, body: message.body || message.attachmentName || t("Media") })} aria-label={t("Reply to {name}", { name: message.author })} title={t("Reply")}>
-                      <Icon name="reply" />
-                    </button>
-                  </div>
+            filteredMessages.filter((message) => !hiddenIds.includes(message.id)).map((message) => (
+              <article key={message.id} className={message.isRemote ? "mt-m" : "mt-m is-mine"}>
+                <div className="mt-m-head">
+                  <strong>{message.author}</strong><time>{message.sentAt}</time>
+                  {message.editedAt ? <small>{t("Edited")}</small> : null}
+                  {message.isPinned ? <Icon name="pin" /> : null}
+                  {!message.isRemote && message.directPeerId ? <small>{t(message.receiptStatus === "read" ? "Read" : message.receiptStatus === "delivered" ? "Delivered" : "Sent")}</small> : null}
+                </div>
+                <div className="mt-m-row">
+                  <div className="mt-bubble">
                   {message.replyTo ? <blockquote className="mt-chat-reply-reference"><strong>{message.replyTo.author}</strong><span>{message.replyTo.body}</span></blockquote> : null}
                   {message.poll ? (
                     <div className="mt-poll-card">
@@ -868,18 +846,24 @@ export function ChatWindow(props: ChatWindowProps) {
                   {message.gifUrl ? <img className="mt-chat-gif" src={message.gifUrl} alt={message.body || "GIF"} loading="lazy" /> : null}
                   {message.attachmentUrl ? <a className="mt-chat-file" href={message.attachmentUrl} download={message.attachmentName || "shared-file"}><Icon name="file-download" /> <span>{message.attachmentName}</span><small>{message.attachmentSize ? `${(message.attachmentSize / 1024).toFixed(1)} KB` : ""}</small></a> : null}
                   {!message.poll && !message.gifUrl && !message.attachmentUrl && message.body ? <MessageContent body={message.body} /> : null}
-                  <div className="mt-message-reactions">
-                    {REACTION_EMOJIS.map((emoji) => {
-                      const count = message.reactions?.filter((reaction) => reaction.emoji === emoji).length ?? 0;
-                      const selected = message.reactions?.some((reaction) => reaction.peerId === "local" && reaction.emoji === emoji) ?? false;
-                      return (
-                        <button type="button" key={emoji} className={cn("mt-reaction", selected && "is-selected")} onClick={() => props.onReact(message.id, emoji, message.directPeerId)} aria-label={`${t(REACTION_ICONS[emoji]?.[1] ?? emoji)}${count ? ` (${count})` : ""}`} title={t(REACTION_ICONS[emoji]?.[1] ?? emoji)} aria-pressed={selected}>
-                          <Icon name={REACTION_ICONS[emoji]?.[0] ?? "smile"} />{count ? <small>{count}</small> : null}
-                        </button>
-                      );
-                    })}
+                  </div>
+                  <div className="mt-m-actions">
+                    <button type="button" onClick={() => void copyMessage(message)} aria-label={t("Copy message")} title={t("Copy message")}><Icon name={copiedMessageId === message.id ? "check" : "copy"} /></button>
+                    <button type="button" onClick={() => setReplyingTo({ author: message.author, body: message.body || message.attachmentName || t("Media") })} aria-label={t("Reply to {name}", { name: message.author })} title={t("Reply to {name}", { name: message.author })}><Icon name="reply" /></button>
+                    {!message.directPeerId ? <button type="button" className={cn(message.isPinned && "is-on")} onClick={() => props.onPin(message.id, !message.isPinned)} aria-label={t(message.isPinned ? "Unpin message" : "Pin message")} title={t(message.isPinned ? "Unpin message" : "Pin message")}><Icon name="pin" /></button> : null}
+                    <DropdownMenu onOpenChange={() => setReactingId(null)}>
+                      <DropdownMenuTrigger aria-label={t("More")}><span aria-hidden="true">⋮</span></DropdownMenuTrigger>
+                      <DropdownMenuContent align={message.isRemote ? "start" : "end"} className="mt-board-menu">
+                        <DropdownMenuItem onSelect={(event) => { event.preventDefault(); setReactingId((id) => id === message.id ? null : message.id); }}><Icon name="smile" /> {t("Reaction")}</DropdownMenuItem>
+                        {reactingId === message.id ? <div className="mt-m-emojis">{REACTION_EMOJIS.map((emoji) => <DropdownMenuItem key={emoji} onSelect={() => props.onReact(message.id, emoji, message.directPeerId)}>{emoji}</DropdownMenuItem>)}</div> : null}
+                        {!message.isRemote && message.body && !message.poll && !message.gifUrl && !message.attachmentUrl ? <DropdownMenuItem onSelect={() => { setEditingMessageId(message.id); setDraft(message.body); setReplyingTo(null); }}><Icon name="pencil" /> {t("Edit message")}</DropdownMenuItem> : null}
+                        <DropdownMenuItem onSelect={() => setHiddenIds((ids) => [...ids, message.id])}><Icon name="close" /> {t("Delete for me")}</DropdownMenuItem>
+                        {!message.isRemote ? <DropdownMenuItem onSelect={() => { if (window.confirm(t("Delete this message for everyone?"))) { props.onDelete(message.id, message.directPeerId); if (editingMessageId === message.id) { setEditingMessageId(null); setDraft(""); } } }}><Icon name="trash" /> {t("Delete for everyone")}</DropdownMenuItem> : null}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </div>
+                {message.reactions?.length ? <div className="mt-m-reactions">{REACTION_EMOJIS.map((emoji) => { const count = message.reactions?.filter((r) => r.emoji === emoji).length ?? 0; return count ? <button type="button" key={emoji} className={cn(message.reactions?.some((r) => r.peerId === "local" && r.emoji === emoji) && "is-on")} onClick={() => props.onReact(message.id, emoji, message.directPeerId)}>{emoji} {count}</button> : null; })}</div> : null}
               </article>
             ))
           )}
