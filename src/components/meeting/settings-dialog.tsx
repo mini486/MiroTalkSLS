@@ -38,7 +38,7 @@ import { hasTurnServer, parseIceServers, stringifyIceServers } from "@/lib/webrt
 import type { LocalMediaController } from "@/hooks/use-local-media";
 import { useLanguage } from "@/lib/language";
 
-export type SettingsTab = "language" | "signaling" | "webrtc" | "diagnostics" | "audio";
+export type SettingsTab = "language" | "signaling" | "webrtc" | "diagnostics" | "audio" | "video";
 
 interface SettingsDialogProps {
   open: boolean;
@@ -173,11 +173,12 @@ export function SettingsDialog({
         </DialogHeader>
 
         <Tabs value={tab} onValueChange={(value) => setTab(value as SettingsTab)} className="mt-2">
-          <TabsList className="grid h-11 w-full grid-cols-5 bg-secondary">
+          <TabsList className="grid h-11 w-full grid-cols-6 bg-secondary">
             <TabsTrigger value="language" className="data-[state=active]:bg-background">{t("Language")}</TabsTrigger>
             <TabsTrigger value="signaling" className="data-[state=active]:bg-background">{t("Signaling")}</TabsTrigger>
             <TabsTrigger value="webrtc" className="data-[state=active]:bg-background">{t("WebRTC")}</TabsTrigger>
             <TabsTrigger value="audio" className="data-[state=active]:bg-background">{t("Audio")}</TabsTrigger>
+            <TabsTrigger value="video" className="data-[state=active]:bg-background">{t("Video")}</TabsTrigger>
             <TabsTrigger value="diagnostics" className="data-[state=active]:bg-background">{t("Diagnostics")}</TabsTrigger>
           </TabsList>
 
@@ -319,6 +320,17 @@ export function SettingsDialog({
                 </SelectContent>
               </Select>
             </div>
+          </TabsContent>
+
+          <TabsContent value="video" className="space-y-5 pt-4">
+            <div className="rounded-xl border bg-secondary p-4">
+              <p className="text-sm font-medium">{t("Video quality")}</p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">{t("Low bandwidth mode reduces camera resolution and frame rate to help on slower connections.")}</p>
+            </div>
+            <label className="flex items-center justify-between gap-4 rounded-xl border bg-background p-4">
+              <span><strong className="block text-sm font-medium">{t("Low bandwidth mode")}</strong><small className="mt-1 block text-xs text-muted-foreground">{t("Use 360p at 15 fps when supported.")}</small></span>
+              <input type="checkbox" className="h-4 w-4 accent-primary" checked={media.lowBandwidthEnabled} onChange={media.toggleLowBandwidth} />
+            </label>
           </TabsContent>
 
           <TabsContent value="audio" className="space-y-5 pt-4">
