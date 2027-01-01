@@ -301,8 +301,8 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     meshRef.current?.sendWhiteboardCursor(x, y, active);
   };
 
-  const addWhiteboardStroke = (color: string, points: MeshWhiteboardPoint[]) => {
-    const stroke = meshRef.current?.sendWhiteboardStroke(color, points);
+  const addWhiteboardStroke = (color: string, points: MeshWhiteboardPoint[], shape: "freehand" | "line" | "rectangle" | "ellipse") => {
+    const stroke = meshRef.current?.sendWhiteboardStroke(color, points, shape);
     if (stroke) setWhiteboardStrokes((current) => [...current, stroke].slice(-30));
   };
 

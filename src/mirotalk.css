@@ -2009,3 +2009,17 @@
   paint-order: stroke;
   user-select: none;
 }
+
+
+.mt-whiteboard-shape {
+  padding: 4px 7px;
+  border: 1px solid #ffffff20;
+  border-radius: 6px;
+  color: #c4c4cc;
+  font-size: 10px;
+}
+.mt-whiteboard-shape.is-active {
+  border-color: #6ee7b7;
+  background: #1d805044;
+  color: #d1fae5;
+}
