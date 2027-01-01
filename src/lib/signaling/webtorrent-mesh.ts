@@ -17,6 +17,7 @@ export interface MeshChatMessage {
   body: string;
   sentAt: string;
   gifUrl?: string;
+  replyTo?: { author: string; body: string };
 }
 
 export interface MeshReaction {
@@ -265,7 +266,7 @@ export class WebTorrentMesh {
     }
   }
 
-  sendChat(body: string, messageId: string = crypto.randomUUID()): void {
+  sendChat(body: string, messageId: string = crypto.randomUUID(), replyTo?: { author: string; body: string }): void {
     const normalizedBody = body.trim().slice(0, 1000);
     if (!normalizedBody) return;
     const message = {
@@ -274,6 +275,7 @@ export class WebTorrentMesh {
       peerId: toHex(this.peerId),
       author: this.displayName,
       body: normalizedBody,
+      ...(replyTo ? { replyTo: { author: replyTo.author.slice(0, 48), body: replyTo.body.slice(0, 300) } } : {}),
       sentAt: new Date().toISOString(),
     };
     const encoded = JSON.stringify(message);
@@ -617,12 +619,17 @@ export class WebTorrentMesh {
         const body = data["body"];
         const sentAt = data["sentAt"];
         const gifUrl = data["gifUrl"];
+        const replyTo = data["replyTo"];
+        const replyRecord = typeof replyTo === "object" && replyTo !== null && !Array.isArray(replyTo)
+          ? replyTo as Record<string, unknown>
+          : null;
         if (
           typeof id !== "string" || id.length === 0 || id.length > 128 ||
           typeof author !== "string" || author.length === 0 || author.length > 48 ||
           typeof body !== "string" || body.trim().length === 0 || body.length > 1000 ||
           typeof sentAt !== "string" || !Number.isFinite(Date.parse(sentAt)) ||
           (gifUrl !== undefined && (typeof gifUrl !== "string" || !gifUrl.startsWith("https://static.klipy.com/") || gifUrl.length > 2048)) ||
+          (replyTo !== undefined && (!replyRecord || typeof replyRecord["author"] !== "string" || replyRecord["author"].length > 48 || typeof replyRecord["body"] !== "string" || replyRecord["body"].length > 300)) ||
           entry.seenMessageIds.has(id)
         ) return;
 
@@ -645,6 +652,7 @@ export class WebTorrentMesh {
           author: author.trim().slice(0, 48),
           body,
           ...(typeof gifUrl === "string" ? { gifUrl } : {}),
+          ...(replyRecord ? { replyTo: { author: replyRecord["author"] as string, body: replyRecord["body"] as string } } : {}),
           sentAt: new Date(sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
         });
       } else if (data["type"] === "reaction") {
