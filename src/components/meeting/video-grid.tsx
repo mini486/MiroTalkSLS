@@ -10,6 +10,7 @@ interface VideoGridProps {
   peers: MeshPeer[];
   handRaised: boolean;
   onActiveSpeakerChange: (peerId: string | null) => void;
+  autoFocusSpeaker: boolean;
 }
 
 const GAP = 8;
@@ -28,7 +29,7 @@ export function fitTiles(width: number, height: number, count: number) {
   return Math.max(0, Math.floor(best) - 1);
 }
 
-export function VideoGrid({ media, displayName, profileAvatar = null, peers, handRaised, onActiveSpeakerChange }: VideoGridProps) {
+export function VideoGrid({ media, displayName, profileAvatar = null, peers, handRaised, onActiveSpeakerChange, autoFocusSpeaker }: VideoGridProps) {
   const connected = peers.filter((peer) => peer.state === "connected");
   const count = connected.length + 1;
   const ref = useRef<HTMLDivElement>(null);
@@ -100,6 +101,14 @@ export function VideoGrid({ media, displayName, profileAvatar = null, peers, han
   useEffect(() => {
     onActiveSpeakerChange(activeSpeaker);
   }, [activeSpeaker, onActiveSpeakerChange]);
+
+  useEffect(() => {
+    if (autoFocusSpeaker) setPinned(activeSpeaker);
+  }, [activeSpeaker, autoFocusSpeaker]);
+
+  useEffect(() => {
+    if (!autoFocusSpeaker) setPinned(null);
+  }, [autoFocusSpeaker]);
 
   useEffect(() => {
     const element = ref.current;
