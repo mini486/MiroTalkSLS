@@ -9,7 +9,7 @@ import {
 import { useLocalMedia, type LocalMediaController } from "@/hooks/use-local-media";
 import { createDefaultSettings, type AppSettings } from "@/lib/settings";
 import { normalizeRoomCode } from "@/lib/room-code";
-import { WebTorrentMesh, type MeshFileMessage, type MeshPeer, type MeshReaction, type MeshPoll, type MeshPollVote } from "@/lib/signaling/webtorrent-mesh";
+import { WebTorrentMesh, type MeshFileMessage, type MeshPeer, type MeshReaction, type MeshPoll, type MeshPollVote, type MeshSharedNotes } from "@/lib/signaling/webtorrent-mesh";
 import { cn } from "@/lib/utils";
 import { ChatWindow, readWidth, type ChatMessage, type ChatPoll, type ChatView } from "./chat-window";
 import { currentDeviceId, deviceList } from "./device-select";
@@ -75,6 +75,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   const [signalingStatus, setSignalingStatus] = useState("Not connected");
   const [copied, setCopied] = useState(false);
   const [handRaised, setHandRaised] = useState(false);
+  const [sharedNotes, setSharedNotes] = useState<MeshSharedNotes>({ content: "", updatedAt: 0 });
   const meshRef = useRef<WebTorrentMesh | null>(null);
 
   const streamRef = useRef(media.stream);
@@ -166,6 +167,9 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
             return { ...message, poll: { ...message.poll, votes } };
           }));
         },
+        onSharedNotes: (notes: MeshSharedNotes) => {
+          setSharedNotes((current) => notes.updatedAt > current.updatedAt ? notes : current);
+        },
         onFile: (file: MeshFileMessage) => {
           const blob = new Blob([new Uint8Array(file.data).buffer], { type: file.type || "application/octet-stream" });
           setMessages((current) => [...current, { id: file.id, author: file.author, body: "", sentAt: file.sentAt, isRemote: true, attachmentUrl: URL.createObjectURL(blob), attachmentName: file.name, attachmentSize: file.size }]);
@@ -178,6 +182,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
       media.isScreenSharing,
     );
     mesh.setHandRaised(handRaised);
+    mesh.setSharedNotes(sharedNotes.content, sharedNotes.updatedAt);
     meshRef.current = mesh;
     void mesh.connect(settings.signaling.endpoints.webtorrent).catch((error: unknown) => {
       setSignalingStatus(
@@ -224,6 +229,12 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     const message: ChatMessage = { id: crypto.randomUUID(), author: displayName.trim() || "You", body: title, sentAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), isRemote: false, gifUrl: url };
     setMessages((current) => [...current, message]);
     meshRef.current?.sendGif(url, title, message.id);
+  };
+
+  const updateSharedNotes = (content: string) => {
+    const next = { content: content.slice(0, 10_000), updatedAt: Math.max(Date.now(), sharedNotes.updatedAt + 1) };
+    setSharedNotes(next);
+    meshRef.current?.setSharedNotes(next.content, next.updatedAt);
   };
 
   const createPoll = (question: string, options: string[]) => {
@@ -452,6 +463,8 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           displayName={displayName}
           profileAvatar={profileAvatar}
           handRaised={handRaised}
+          sharedNotes={sharedNotes.content}
+          onSharedNotesChange={updateSharedNotes}
           media={media}
           peers={peers}
         />
