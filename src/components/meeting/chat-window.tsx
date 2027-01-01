@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import type { LocalMediaController } from "@/hooks/use-local-media";
-import type { MeshPeer } from "@/lib/signaling/webtorrent-mesh";
+import type { MeshPeer, MeshWhiteboardPoint, MeshWhiteboardStroke } from "@/lib/signaling/webtorrent-mesh";
 import { cn } from "@/lib/utils";
 import { Fa } from "./fa";
 import { useLanguage } from "@/lib/language";
@@ -39,7 +39,7 @@ export interface ChatMessage {
   editedAt?: string;
 }
 
-export type ChatView = "chat" | "people" | "notes";
+export type ChatView = "chat" | "people" | "notes" | "whiteboard";
 
 interface ChatWindowProps {
   view: ChatView;
@@ -70,6 +70,9 @@ interface ChatWindowProps {
   handRaised: boolean;
   sharedNotes: string;
   onSharedNotesChange: (content: string) => void;
+  whiteboardStrokes: MeshWhiteboardStroke[];
+  onWhiteboardStroke: (color: string, points: MeshWhiteboardPoint[]) => void;
+  onClearWhiteboard: () => void;
   dmReadCounts: Record<string, number>;
   onMarkDmRead: (peerId: string, count: number) => void;
   media: LocalMediaController;
@@ -77,6 +80,7 @@ interface ChatWindowProps {
 }
 
 const REACTION_EMOJIS = ["👍", "❤️", "😂", "😮", "🎉", "👏"];
+const WHITEBOARD_COLORS = ["#f8fafc", "#6ee7b7", "#60a5fa", "#f472b6", "#facc75"];
 
 const EMOJIS = [
   "😀",
@@ -255,6 +259,8 @@ export function ChatWindow(props: ChatWindowProps) {
   const [pollQuestion, setPollQuestion] = useState("");
   const [pollOptions, setPollOptions] = useState(["", ""]);
   const [notesDraft, setNotesDraft] = useState(props.sharedNotes);
+  const [whiteboardColor, setWhiteboardColor] = useState(WHITEBOARD_COLORS[1]);
+  const [draftStroke, setDraftStroke] = useState<MeshWhiteboardPoint[] | null>(null);
   const [activeDmPeerId, setActiveDmPeerId] = useState<string | null>(null);
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
@@ -284,6 +290,32 @@ export function ChatWindow(props: ChatWindowProps) {
   useEffect(() => () => {
     if (typingTimerRef.current !== null) window.clearTimeout(typingTimerRef.current);
   }, []);
+
+  const getWhiteboardPoint = (event: PointerEvent<SVGSVGElement>): MeshWhiteboardPoint => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return {
+      x: Math.max(0, Math.min(1000, ((event.clientX - rect.left) / Math.max(1, rect.width)) * 1000)),
+      y: Math.max(0, Math.min(600, ((event.clientY - rect.top) / Math.max(1, rect.height)) * 600)),
+    };
+  };
+
+  const startWhiteboardDraw = (event: PointerEvent<SVGSVGElement>) => {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDraftStroke([getWhiteboardPoint(event)]);
+  };
+
+  const moveWhiteboardDraw = (event: PointerEvent<SVGSVGElement>) => {
+    if (!draftStroke) return;
+    const point = getWhiteboardPoint(event);
+    setDraftStroke((current) => current ? [...current, point].slice(-120) : null);
+  };
+
+  const finishWhiteboardDraw = (event: PointerEvent<SVGSVGElement>) => {
+    if (!draftStroke) return;
+    const points = [...draftStroke, getWhiteboardPoint(event)].slice(-120);
+    if (points.length > 1) props.onWhiteboardStroke(whiteboardColor, points);
+    setDraftStroke(null);
+  };
 
   useEffect(() => {
     setNotesDraft(props.sharedNotes);
@@ -507,6 +539,10 @@ export function ChatWindow(props: ChatWindowProps) {
           <span className="mt-person-avatar"><Fa icon="file-lines" /></span>
           <span><strong>共同メモ</strong><small>全員で編集</small></span>
         </button>
+        <button type="button" className="mt-room-item" onClick={() => { setGeminiActive(false); props.onViewChange("whiteboard"); }}>
+          <span className="mt-person-avatar"><Fa icon="pen-to-square" /></span>
+          <span><strong>ホワイトボード</strong><small>全員で描画</small></span>
+        </button>
         <span className="mt-label">{t("Participants")}</span>
         <label className="mt-search">
           <Fa icon="magnifying-glass" />
@@ -563,6 +599,30 @@ export function ChatWindow(props: ChatWindowProps) {
       <div className="mt-chat">
         {geminiActive ? (
           <GeminiAssistant inline onClose={() => setGeminiActive(false)} />
+        ) : view === "whiteboard" ? (
+          <section className="mt-whiteboard-panel">
+            <header className="mt-msger-header">
+              <div><span className="mt-label">COLLABORATION</span><h3>共有ホワイトボード</h3></div>
+              <div className="mt-whiteboard-header-actions">
+                <button type="button" onClick={props.onClearWhiteboard} title="ボードを消去" aria-label="Clear whiteboard"><Fa icon="trash" /></button>
+                <button type="button" className="mt-narrow-only" onClick={() => props.onViewChange("people")} aria-label="Show participants"><Fa icon="users" /></button>
+              </div>
+            </header>
+            <div className="mt-whiteboard-tools">
+              <span>ペンの色</span>
+              {WHITEBOARD_COLORS.map((color) => (
+                <button type="button" key={color} className={cn("mt-whiteboard-color", whiteboardColor === color && "is-selected")} style={{ background: color }} onClick={() => setWhiteboardColor(color)} aria-label={`Pen color ${color}`} aria-pressed={whiteboardColor === color} />
+              ))}
+            </div>
+            <svg className="mt-whiteboard-canvas" viewBox="0 0 1000 600" preserveAspectRatio="none" onPointerDown={startWhiteboardDraw} onPointerMove={moveWhiteboardDraw} onPointerUp={finishWhiteboardDraw} onPointerCancel={() => setDraftStroke(null)} aria-label="Shared whiteboard drawing area">
+              <rect x="0" y="0" width="1000" height="600" fill="#111216" />
+              {props.whiteboardStrokes.map((stroke) => (
+                <polyline key={stroke.id} points={stroke.points.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke={stroke.color} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+              ))}
+              {draftStroke ? <polyline points={draftStroke.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke={whiteboardColor} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" /> : null}
+            </svg>
+            <footer>描画内容は接続中の参加者にリアルタイム共有されます。</footer>
+          </section>
         ) : view === "notes" ? (
           <section className="mt-shared-notes-panel">
             <header className="mt-msger-header">
