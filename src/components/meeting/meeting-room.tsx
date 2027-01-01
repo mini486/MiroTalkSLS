@@ -180,16 +180,17 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     }
   };
 
-  const sendMessage = (body: string) => {
+  const sendMessage = (body: string, replyTo?: { author: string; body: string }) => {
     const message: ChatMessage = {
       id: crypto.randomUUID(),
       author: displayName.trim() || "You",
       body,
       sentAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       isRemote: false,
+      ...(replyTo ? { replyTo } : {}),
     };
     setMessages((current) => [...current, message]);
-    meshRef.current?.sendChat(body, message.id);
+    meshRef.current?.sendChat(body, message.id, replyTo);
   };
 
   const sendGif = (url: string, title: string) => {
