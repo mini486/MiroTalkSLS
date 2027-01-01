@@ -2092,3 +2092,33 @@
   background-clip: text;
   color: transparent;
 }
+
+/* Buttons that used to be blue take the same deep-green gradient as "SLS". */
+.mt-language-switch button.is-active,
+.mt-primary,
+.mt-nav .mt-cta-link, .mt-cta-link,
+.mt-join,
+.mt-msger-header > .mt-invite,
+.mt-composer .mt-send,
+.mt-ai-composer button,
+.mt-gif-picker form button,
+.mt-poll-builder button.is-primary,
+.mt-invite-actions .is-primary,
+button.bg-primary {
+  background: linear-gradient(135deg, #25a862 0%, #137a43 50%, #0b5730 100%);
+  color: #fff;
+}
+.mt-language-switch button.is-active:hover,
+.mt-primary:hover:not(:disabled),
+.mt-cta-link:hover,
+.mt-join:hover,
+.mt-msger-header > .mt-invite:hover,
+.mt-composer .mt-send:hover:not(:disabled),
+.mt-ai-composer button:hover:not(:disabled),
+.mt-gif-picker form button:hover:not(:disabled),
+.mt-poll-builder button.is-primary:hover:not(:disabled),
+.mt-invite-actions .is-primary:hover,
+button.bg-primary:hover:not(:disabled) { filter: brightness(1.12); }
+.mt-bar button.is-on, .mt-recent button { color: #4fd18b; }
+.mt-bar .mt-count.is-muted { background: #137a43; }
+.mt-m-reactions button.is-on { background: #25a86233; border-color: #25a862; }
