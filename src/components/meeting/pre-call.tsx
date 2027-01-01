@@ -143,6 +143,7 @@ export function PreCall({
               </button>
             </div>
             <DeviceSelect media={media} kind="video" />
+            <DeviceSelect media={media} kind="audio" />
             <button
               type="button"
               className="mt-audio-toggle"
