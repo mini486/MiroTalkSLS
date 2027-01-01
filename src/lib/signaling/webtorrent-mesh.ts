@@ -22,6 +22,7 @@ export interface MeshChatMessage {
   sentAt: string;
   gifUrl?: string;
   replyTo?: { author: string; body: string };
+  directPeerId?: string;
 }
 
 export interface MeshPoll {
@@ -353,6 +354,22 @@ export class WebTorrentMesh {
     for (const peer of this.peers.values()) {
       if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
     }
+  }
+
+  sendDirectMessage(peerId: string, body: string, messageId: string = crypto.randomUUID(), replyTo?: { author: string; body: string }): void {
+    const normalizedBody = body.trim().slice(0, 1000);
+    const peer = this.peers.get(peerId);
+    if (!normalizedBody || !peer?.channel || peer.channel.readyState !== "open" || peer.channel.bufferedAmount > MAX_DATA_CHANNEL_BUFFERED_AMOUNT) return;
+    peer.channel.send(JSON.stringify({
+      type: "chat",
+      id: messageId,
+      peerId: toHex(this.peerId),
+      author: this.displayName,
+      body: normalizedBody,
+      direct: true,
+      ...(replyTo ? { replyTo: { author: replyTo.author.slice(0, 48), body: replyTo.body.slice(0, 300) } } : {}),
+      sentAt: new Date().toISOString(),
+    }));
   }
 
   sendChat(body: string, messageId: string = crypto.randomUUID(), replyTo?: { author: string; body: string }): void {
@@ -744,7 +761,9 @@ export class WebTorrentMesh {
         const replyRecord = typeof replyTo === "object" && replyTo !== null && !Array.isArray(replyTo)
           ? replyTo as Record<string, unknown>
           : null;
+        const direct = data["direct"];
         if (
+          (direct !== undefined && typeof direct !== "boolean") ||
           typeof id !== "string" || id.length === 0 || id.length > 128 ||
           typeof author !== "string" || author.length === 0 || author.length > 48 ||
           typeof body !== "string" || body.trim().length === 0 || body.length > 1000 ||
@@ -774,6 +793,7 @@ export class WebTorrentMesh {
           body,
           ...(typeof gifUrl === "string" ? { gifUrl } : {}),
           ...(replyRecord ? { replyTo: { author: replyRecord["author"] as string, body: replyRecord["body"] as string } } : {}),
+          ...(direct === true ? { directPeerId: entry.id } : {}),
           sentAt: new Date(sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
         });
       } else if (data["type"] === "poll") {

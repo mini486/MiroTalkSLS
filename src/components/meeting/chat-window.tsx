@@ -32,6 +32,7 @@ export interface ChatMessage {
   reactions?: ChatReaction[];
   replyTo?: { author: string; body: string };
   poll?: ChatPoll;
+  directPeerId?: string;
 }
 
 export type ChatView = "chat" | "people" | "notes";
@@ -48,7 +49,7 @@ interface ChatWindowProps {
   onGeminiClick: () => void;
   inviteLabel: string;
   messages: ChatMessage[];
-  onSend: (body: string, replyTo?: { author: string; body: string }) => void;
+  onSend: (body: string, replyTo?: { author: string; body: string }, directPeerId?: string) => void;
   onReact: (messageId: string, emoji: string) => void;
   onCreatePoll: (question: string, options: string[]) => void;
   onVotePoll: (pollId: string, optionIndex: number) => void;
@@ -244,16 +245,21 @@ export function ChatWindow(props: ChatWindowProps) {
   const [pollQuestion, setPollQuestion] = useState("");
   const [pollOptions, setPollOptions] = useState(["", ""]);
   const [notesDraft, setNotesDraft] = useState(props.sharedNotes);
+  const [activeDmPeerId, setActiveDmPeerId] = useState<string | null>(null);
   const [maximized, setMaximized] = useState(false);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(() => readWidth("mt_sidebar_width", 300));
   const windowRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const connected = peers.filter((peer) => peer.state === "connected");
+  const activeDmPeer = connected.find((peer) => peer.id === activeDmPeerId);
+  const threadMessages = activeDmPeerId
+    ? messages.filter((message) => message.directPeerId === activeDmPeerId)
+    : messages.filter((message) => !message.directPeerId);
   const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
   const filteredMessages = normalizedSearch
-    ? messages.filter((message) => [message.author, message.body, message.attachmentName ?? ""].some((value) => value.toLocaleLowerCase().includes(normalizedSearch)))
-    : messages;
+    ? threadMessages.filter((message) => [message.author, message.body, message.attachmentName ?? ""].some((value) => value.toLocaleLowerCase().includes(normalizedSearch)))
+    : threadMessages;
 
   useEffect(() => {
     setNotesDraft(props.sharedNotes);
@@ -300,7 +306,7 @@ export function ChatWindow(props: ChatWindowProps) {
   const send = () => {
     const body = draft.trim();
     if (!body) return;
-    props.onSend(body, replyingTo ?? undefined);
+    props.onSend(body, replyingTo ?? undefined, activeDmPeerId ?? undefined);
     setDraft("");
     setReplyingTo(null);
     setEmojiOpen(false);
@@ -340,7 +346,7 @@ export function ChatWindow(props: ChatWindowProps) {
   };
 
   const save = () => {
-    const text = messages
+    const text = threadMessages
       .map((message) => `[${message.sentAt}] ${message.author}: ${message.body}`)
       .join("\n");
     const link = document.createElement("a");
@@ -428,7 +434,7 @@ export function ChatWindow(props: ChatWindowProps) {
             <Fa icon="xmark" />
           </button>
         </header>
-        <button type="button" className="mt-room-item mt-gemini-item" onClick={() => { setGeminiActive(true); props.onViewChange("chat"); props.onGeminiClick(); }}>
+        <button type="button" className="mt-room-item mt-gemini-item" onClick={() => { setActiveDmPeerId(null); setGeminiActive(true); props.onViewChange("chat"); props.onGeminiClick(); }}>
           <span className="mt-person-avatar mt-gemini-avatar">
             <img src="/google-gemini.svg" alt="" />
           </span>
@@ -438,7 +444,7 @@ export function ChatWindow(props: ChatWindowProps) {
           </span>
         </button>
         <span className="mt-label">ルームチャット</span>
-        <button type="button" className="mt-room-item" onClick={() => { setGeminiActive(false); props.onViewChange("chat"); }}>
+        <button type="button" className="mt-room-item" onClick={() => { setActiveDmPeerId(null); setGeminiActive(false); props.onViewChange("chat"); }}>
           <span className="mt-person-avatar">
             <Fa icon="comments" />
           </span>
@@ -480,6 +486,11 @@ export function ChatWindow(props: ChatWindowProps) {
               </>
             ) : null}
           </>
+              {!person.local ? (
+                <button type="button" className="mt-dm-open" onClick={() => { setActiveDmPeerId(person.id); setGeminiActive(false); props.onViewChange("chat"); }} aria-label={`Message ${person.name}`} title="個別メッセージ">
+                  <Fa icon="message" />
+                </button>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -517,8 +528,11 @@ export function ChatWindow(props: ChatWindowProps) {
         <header className="mt-msger-header" onPointerDown={drag}>
           <div>
             <span className="mt-label">{t("Chat")}</span>
-            <h3>{t("Everyone")}</h3>
+            <h3>{activeDmPeerId ? activeDmPeer?.name ?? "個別メッセージ" : t("Everyone")}</h3>
           </div>
+          {activeDmPeerId ? (
+            <button type="button" className="mt-dm-back" onClick={() => setActiveDmPeerId(null)} aria-label="Back to room chat" title="ルームチャットに戻る"><Fa icon="arrow-left" /></button>
+          ) : null}
           <button
             type="button"
             className="mt-narrow-only"
@@ -570,7 +584,7 @@ export function ChatWindow(props: ChatWindowProps) {
           </button>
           {menuOpen ? (
             <div className="mt-menu">
-              <button type="button" onClick={save} disabled={messages.length === 0}>
+              <button type="button" onClick={save} disabled={threadMessages.length === 0}>
                 <Fa icon="floppy-disk" /> {t("Save all messages")}
               </button>
               <button
@@ -603,7 +617,7 @@ export function ChatWindow(props: ChatWindowProps) {
           </div>
         ) : null}
         <div ref={listRef} className="mt-messages" aria-live="polite">
-          {messages.length === 0 ? (
+          {threadMessages.length === 0 ? (
             <div className="mt-empty">
               <Fa icon="comments" />
               <h5>{t("Start Conversation")}</h5>
@@ -648,7 +662,7 @@ export function ChatWindow(props: ChatWindowProps) {
                   {message.gifUrl ? <img className="mt-chat-gif" src={message.gifUrl} alt={message.body || "GIF"} loading="lazy" /> : null}
                   {message.attachmentUrl ? <a className="mt-chat-file" href={message.attachmentUrl} download={message.attachmentName || "shared-file"}><Fa icon="file-arrow-down" /> <span>{message.attachmentName}</span><small>{message.attachmentSize ? `${(message.attachmentSize / 1024).toFixed(1)} KB` : ""}</small></a> : null}
                   {!message.poll && !message.gifUrl && !message.attachmentUrl && message.body ? <MessageContent body={message.body} /> : null}
-                  <div className="mt-message-reactions">
+                  {!activeDmPeerId ? <div className="mt-message-reactions">
                     {REACTION_EMOJIS.map((emoji) => {
                       const count = message.reactions?.filter((reaction) => reaction.emoji === emoji).length ?? 0;
                       const selected = message.reactions?.some((reaction) => reaction.peerId === "local" && reaction.emoji === emoji) ?? false;
@@ -658,7 +672,7 @@ export function ChatWindow(props: ChatWindowProps) {
                         </button>
                       );
                     })}
-                  </div>
+                  </div> : null}
                 </div>
               </article>
             ))
@@ -734,9 +748,9 @@ export function ChatWindow(props: ChatWindowProps) {
               }
             }}
           />
-          <button type="button" className="mt-attach-button" onClick={() => setGifOpen((value) => !value)} aria-label={t("GIF")} aria-expanded={gifOpen}><span>GIF</span></button>
-          <button type="button" className="mt-attach-button" onClick={() => setPollOpen((value) => !value)} aria-label="Create poll" aria-expanded={pollOpen}><Fa icon="chart-bar" /></button>
-          <button type="button" className="mt-attach-button" onClick={() => fileInputRef.current?.click()} aria-label={t("Share file")} title={t("Share file")}><Fa icon="paperclip" /></button>
+          {!activeDmPeerId ? <button type="button" className="mt-attach-button" onClick={() => setGifOpen((value) => !value)} aria-label={t("GIF")} aria-expanded={gifOpen}><span>GIF</span></button> : null}
+          {!activeDmPeerId ? <button type="button" className="mt-attach-button" onClick={() => setPollOpen((value) => !value)} aria-label="Create poll" aria-expanded={pollOpen}><Fa icon="chart-bar" /></button> : null}
+          {!activeDmPeerId ? <button type="button" className="mt-attach-button" onClick={() => fileInputRef.current?.click()} aria-label={t("Share file")} title={t("Share file")}><Fa icon="paperclip" /></button> : null}
           <button
             type="button"
             onClick={() => setEmojiOpen((value) => !value)}

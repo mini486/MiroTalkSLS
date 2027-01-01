@@ -1751,3 +1751,21 @@
   transition: width 100ms linear;
 }
 .mt-mic-meter small { min-width: 38px; text-align: right; color: #a1a1aa; }
+
+
+/* One-to-one direct-message controls. */
+.mt-dm-open,
+.mt-dm-back {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  place-items: center;
+  border: 1px solid #ffffff1c;
+  border-radius: 8px;
+  color: #c4c4cc;
+  cursor: pointer;
+}
+.mt-dm-open:hover,
+.mt-dm-back:hover { border-color: #6ee7b7a6; background: #1d80502b; color: #d1fae5; }
+.mt-dm-back { margin-right: 6px; }
