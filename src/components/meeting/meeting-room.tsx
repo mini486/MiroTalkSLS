@@ -78,6 +78,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   const [handRaised, setHandRaised] = useState(false);
   const [sharedNotes, setSharedNotes] = useState<MeshSharedNotes>({ content: "", updatedAt: 0 });
   const [whiteboardStrokes, setWhiteboardStrokes] = useState<MeshWhiteboardStroke[]>([]);
+  const [activeSpeakerId, setActiveSpeakerId] = useState<string | null>(null);
   const [whiteboardCursors, setWhiteboardCursors] = useState<MeshWhiteboardCursor[]>([]);
   const meshRef = useRef<WebTorrentMesh | null>(null);
 
@@ -450,7 +451,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
       </button>
 
       <main className="mt-stage">
-        <VideoGrid media={media} displayName={displayName} profileAvatar={profileAvatar} peers={peers} handRaised={handRaised} />
+        <VideoGrid media={media} displayName={displayName} profileAvatar={profileAvatar} peers={peers} handRaised={handRaised} onActiveSpeakerChange={setActiveSpeakerId} />
       </main>
 
       <nav className="mt-bar" aria-label={t("Meeting controls")}>
@@ -581,6 +582,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           onMarkDmRead={markDmRead}
           media={media}
           peers={peers}
+          activeSpeakerId={activeSpeakerId}
         />
       ) : null}
 
