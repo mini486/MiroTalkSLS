@@ -250,6 +250,7 @@ export function ChatWindow(props: ChatWindowProps) {
   const [pollOptions, setPollOptions] = useState(["", ""]);
   const [notesDraft, setNotesDraft] = useState(props.sharedNotes);
   const [activeDmPeerId, setActiveDmPeerId] = useState<string | null>(null);
+  const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
   const [maximized, setMaximized] = useState(false);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(() => readWidth("mt_sidebar_width", 300));
@@ -316,6 +317,20 @@ export function ChatWindow(props: ChatWindowProps) {
     target.onpointerup = target.onpointercancel = () => {
       target.onpointermove = null;
     };
+  };
+
+  const copyMessage = async (message: ChatMessage) => {
+    const content = message.poll
+      ? [message.poll.question, ...message.poll.options.map((option, index) => `${index + 1}. ${option}`)].join("\n")
+      : message.body || message.gifUrl || message.attachmentName || "";
+    if (!content) return;
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedMessageId(message.id);
+      window.setTimeout(() => setCopiedMessageId((current) => current === message.id ? null : current), 1_500);
+    } catch {
+      setCopiedMessageId(null);
+    }
   };
 
   const send = () => {
@@ -658,6 +673,9 @@ export function ChatWindow(props: ChatWindowProps) {
                     <strong>{message.author}</strong>
                     <time>{message.sentAt}</time>
                     {!message.isRemote && message.directPeerId ? <small className="mt-dm-receipt">{message.receiptStatus === "read" ? "既読" : message.receiptStatus === "delivered" ? "配信済み" : "送信済み"}</small> : null}
+                    <button type="button" className="mt-copy-message" onClick={() => void copyMessage(message)} aria-label="Copy message" title="コピー">
+                      <Fa icon={copiedMessageId === message.id ? "check" : "copy"} />
+                    </button>
                     <button type="button" className="mt-reply-button" onClick={() => setReplyingTo({ author: message.author, body: message.body || message.attachmentName || "メディア" })} aria-label={`Reply to ${message.author}`} title="返信">
                       <Fa icon="reply" />
                     </button>
