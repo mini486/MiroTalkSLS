@@ -261,7 +261,7 @@ export function ChatWindow(props: ChatWindowProps) {
           </span>
         </button>
         <span className="mt-label">ルームチャット</span>
-        <button type="button" className="mt-room-item" onClick={() => props.onViewChange("chat")}>
+        <button type="button" className="mt-room-item" onClick={() => { setGeminiActive(false); props.onViewChange("chat"); }}>
           <span className="mt-person-avatar">
             <Fa icon="comments" />
           </span>
