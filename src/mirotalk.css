@@ -1807,3 +1807,16 @@
   font-size: 9px;
   white-space: nowrap;
 }
+
+
+.mt-copy-message {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 2px;
+  border-radius: 7px;
+  color: #a1a1aa;
+  cursor: pointer;
+}
+.mt-copy-message:hover { background: #ffffff14; color: #fff; }
