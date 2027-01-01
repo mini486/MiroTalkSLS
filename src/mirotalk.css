@@ -2035,3 +2035,11 @@
   cursor: pointer;
 }
 .mt-whiteboard-fill-toggle input { width: 13px; height: 13px; accent-color: #6ee7b7; }
+
+
+.mt-speaking-inline {
+  margin-left: 5px;
+  color: #6ee7b7;
+  font-size: 9px;
+  font-weight: 700;
+}
