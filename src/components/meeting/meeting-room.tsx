@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { ChatWindow, readWidth, type ChatMessage, type ChatPoll, type ChatView } from "./chat-window";
 import { currentDeviceId, deviceLabels, deviceList } from "./device-select";
 import { Icon } from "./icon";
+import { InviteDialog } from "./invite-dialog";
 import { PreCall } from "./pre-call";
 import { SettingsDialog, type SettingsTab } from "./settings-dialog";
 import { VideoGrid } from "./video-grid";
@@ -281,6 +282,8 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     link.href = canvas.toDataURL("image/png"); link.download = `photo-${Date.now()}.png`; link.click();
   };
 
+  const [inviteOpen, setInviteOpen] = useState(false);
+
   const copyInvite = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
@@ -476,7 +479,6 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     setPanelOpen(!(panelOpen && view === next));
     setView(next);
   };
-  const inviteLabel = copied ? t("Copied") : t("Invite");
 
   return (
     <div
@@ -573,11 +575,12 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         </button>
         <button
           type="button"
-          onClick={() => void copyInvite()}
-          aria-label={copied ? t("Invite link copied") : t("Copy invite link")}
-          title={inviteLabel}
+          onClick={() => setInviteOpen(true)}
+          aria-label={t("Invite to room")}
+          title={t("Invite to room")}
+          aria-haspopup="dialog"
         >
-          <Icon name={copied ? "check" : "user-plus"} />
+          <Icon name="user-plus" />
         </button>
         <div className="mt-split mt-board-split">
         <button type="button" onClick={() => openSettings("signaling")} aria-label={t("Settings")}
@@ -619,9 +622,9 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           dockWidth={dockWidth}
           onDockWidthChange={setDockWidth}
           onClose={() => setPanelOpen(false)}
-          onInvite={() => void copyInvite()}
+          onInvite={() => setInviteOpen(true)}
           onGeminiClick={() => { setPanelOpen(true); setView("chat"); }}
-          inviteLabel={inviteLabel}
+          inviteLabel={t("Invite")}
           messages={messages}
           onSend={sendMessage}
           onTypingChange={sendTypingChange}
@@ -657,6 +660,8 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           activeSpeakerId={activeSpeakerId}
         />
       ) : null}
+
+      <InviteDialog open={inviteOpen} onOpenChange={setInviteOpen} copied={copied} onCopy={() => void copyInvite()} />
 
       <SettingsDialog
         open={settingsOpen}

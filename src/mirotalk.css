@@ -2076,3 +2076,11 @@
 
 .mt-menu-gap { height: 1px; margin: 7px 6px; background: #ffffff1f; }
 .mt-board-menu { max-height: 70vh; overflow-y: auto; }
+
+/* Invite dialog. */
+.mt-invite-dialog { width: calc(100% - 48px); max-width: 360px; max-height: calc(100dvh - 24px); overflow-y: auto; gap: 14px; padding: 22px; border-radius: 22px; }
+.mt-invite-qr { width: 180px; height: 180px; margin-inline: auto; border-radius: 12px; background: #fff; }
+.mt-invite-url { padding: 10px 12px; border-radius: 10px; background: #0f0f11; font-family: ui-monospace, monospace; font-size: 12px; text-align: center; overflow-wrap: anywhere; user-select: all; }
+.mt-invite-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mt-invite-actions > * { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 6px 8px; border-radius: 10px; background: #ffffff14; font-size: 13px; font-weight: 600; cursor: pointer; }
+.mt-invite-actions .is-primary { background: #2563eb; color: #fff; }
