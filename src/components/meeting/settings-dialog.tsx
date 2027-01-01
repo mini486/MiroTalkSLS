@@ -168,7 +168,7 @@ export function SettingsDialog({
         <DialogHeader>
           <DialogTitle className="font-display text-xl">{t("Meeting settings")}</DialogTitle>
           <DialogDescription>
-            Configuration stays in memory for this session. No SDP, ICE candidates, chat, media, or private keys are persisted.
+            {t("Configuration stays in memory for this session. No SDP, ICE candidates, chat, media, or private keys are persisted.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -201,7 +201,7 @@ export function SettingsDialog({
                 WebTorrent signaling is implemented
               </div>
               <p className="mt-2 text-muted-foreground">
-                WebTorrent tracker announce/offer/answer and WebRTC data channels are enabled. Nostr and MQTT adapters are not implemented yet. The endpoint probe checks only whether a WebSocket can open; it does not verify tracker protocol support.
+                {t("WebTorrent tracker announce/offer/answer and WebRTC data channels are enabled. Nostr and MQTT adapters are not implemented yet. The endpoint probe checks only whether a WebSocket can open; it does not verify tracker protocol support.")}
               </p>
             </div>
             <div className="space-y-2">
@@ -284,7 +284,7 @@ export function SettingsDialog({
               <div>
                 <p className="text-sm font-medium">{t("WebRTC ICE configuration")}</p>
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                  STUN can help with direct connectivity. Some NATs and firewalls require TURN; configured ICE servers are applied to new WebRTC peer connections in this meeting.
+                  {t("STUN can help with direct connectivity. Some NATs and firewalls require TURN; configured ICE servers are applied to new WebRTC peer connections in this meeting.")}
                 </p>
               </div>
             </div>
