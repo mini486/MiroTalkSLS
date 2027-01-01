@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 const PORT = Number(process.env.PORT || 10000);
 const API_KEY = process.env.GEMINI_API_KEY;
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "https://mirotalksls.onrender.com";
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const buckets = new Map();
 
 function send(res, status, body, origin = ALLOWED_ORIGIN) {
@@ -70,17 +70,24 @@ const server = createServer(async (req, res) => {
   }
 
   try {
+    const conversation = [
+      "System: You are the private MiroTalk SLS meeting assistant. Help the current user with clear, concise answers. Do not claim to hear or see the meeting unless the user provides that information.",
+      ...contents.map((item) => `${item.role === "model" ? "Assistant" : "User"}: ${item.parts[0].text}`),
+      "Assistant:",
+    ].join("\n\n");
+
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(API_KEY)}`,
+      "https://generativelanguage.googleapis.com/v1beta/interactions",
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": API_KEY,
+        },
         body: JSON.stringify({
-          contents,
-          systemInstruction: {
-            parts: [{ text: "You are the private MiroTalk SLS meeting assistant. Help the current user with clear, concise answers. Do not claim to hear or see the meeting unless the user provides that information." }],
-          },
-          generationConfig: { maxOutputTokens: 1200, temperature: 0.6 },
+          model: MODEL,
+          input: conversation,
+          generation_config: { max_output_tokens: 1200, temperature: 0.6 },
         }),
         signal: AbortSignal.timeout(30_000),
       },
@@ -90,7 +97,11 @@ const server = createServer(async (req, res) => {
       const message = data?.error?.message || "Gemini request failed.";
       return send(res, response.status === 429 ? 429 : 502, { error: message });
     }
-    const answer = data?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim();
+    const answer = (
+      data?.output_text ||
+      data?.outputs?.flatMap((output) => output.type === "model_output" ? (output.content || []) : [output]).filter((part) => part.type === "text").map((part) => part.text || "").join("") ||
+      data?.steps?.flatMap((step) => step.content || []).filter((part) => part.type === "text").map((part) => part.text || "").join("")
+    )?.trim();
     if (!answer) return send(res, 502, { error: "Gemini returned an empty response." });
     return send(res, 200, { answer });
   } catch {
