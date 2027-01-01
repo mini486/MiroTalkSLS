@@ -9,7 +9,7 @@ import {
 import { useLocalMedia, type LocalMediaController } from "@/hooks/use-local-media";
 import { createDefaultSettings, type AppSettings } from "@/lib/settings";
 import { normalizeRoomCode } from "@/lib/room-code";
-import { WebTorrentMesh, type MeshFileMessage, type MeshPeer, type MeshReaction, type MeshPoll, type MeshPollVote, type MeshSharedNotes, type MeshMessageReceipt, type MeshPinEvent, type MeshMessageEdit, type MeshMessageDelete } from "@/lib/signaling/webtorrent-mesh";
+import { WebTorrentMesh, type MeshFileMessage, type MeshPeer, type MeshReaction, type MeshPoll, type MeshPollVote, type MeshSharedNotes, type MeshMessageReceipt, type MeshPinEvent, type MeshMessageEdit, type MeshMessageDelete, type MeshWhiteboardStroke, type MeshWhiteboardPoint } from "@/lib/signaling/webtorrent-mesh";
 import { cn } from "@/lib/utils";
 import { ChatWindow, readWidth, type ChatMessage, type ChatPoll, type ChatView } from "./chat-window";
 import { currentDeviceId, deviceList } from "./device-select";
@@ -77,6 +77,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   const [copied, setCopied] = useState(false);
   const [handRaised, setHandRaised] = useState(false);
   const [sharedNotes, setSharedNotes] = useState<MeshSharedNotes>({ content: "", updatedAt: 0 });
+  const [whiteboardStrokes, setWhiteboardStrokes] = useState<MeshWhiteboardStroke[]>([]);
   const meshRef = useRef<WebTorrentMesh | null>(null);
 
   const streamRef = useRef(media.stream);
@@ -189,6 +190,10 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         onSharedNotes: (notes: MeshSharedNotes) => {
           setSharedNotes((current) => notes.updatedAt > current.updatedAt ? notes : current);
         },
+        onWhiteboardStroke: (stroke: MeshWhiteboardStroke) => {
+          setWhiteboardStrokes((current) => current.some((item) => item.id === stroke.id) ? current : [...current, stroke].slice(-30));
+        },
+        onWhiteboardClear: () => setWhiteboardStrokes([]),
         onFile: (file: MeshFileMessage) => {
           const blob = new Blob([new Uint8Array(file.data).buffer], { type: file.type || "application/octet-stream" });
           setMessages((current) => [...current, { id: file.id, author: file.author, body: "", sentAt: file.sentAt, isRemote: true, attachmentUrl: URL.createObjectURL(blob), attachmentName: file.name, attachmentSize: file.size, ...(file.directPeerId ? { directPeerId: file.directPeerId } : {}) }]);
@@ -283,6 +288,16 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     const message: ChatMessage = { id: crypto.randomUUID(), author: displayName.trim() || "You", body: title, sentAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), isRemote: false, gifUrl: url, ...(directPeerId ? { directPeerId } : {}) };
     setMessages((current) => [...current, message]);
     meshRef.current?.sendGif(url, title, message.id, directPeerId);
+  };
+
+  const addWhiteboardStroke = (color: string, points: MeshWhiteboardPoint[]) => {
+    const stroke = meshRef.current?.sendWhiteboardStroke(color, points);
+    if (stroke) setWhiteboardStrokes((current) => [...current, stroke].slice(-30));
+  };
+
+  const clearWhiteboard = () => {
+    setWhiteboardStrokes([]);
+    meshRef.current?.clearWhiteboard();
   };
 
   const updateSharedNotes = (content: string) => {
@@ -524,6 +539,9 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           handRaised={handRaised}
           sharedNotes={sharedNotes.content}
           onSharedNotesChange={updateSharedNotes}
+          whiteboardStrokes={whiteboardStrokes}
+          onWhiteboardStroke={addWhiteboardStroke}
+          onClearWhiteboard={clearWhiteboard}
           dmReadCounts={dmReadCounts}
           onMarkDmRead={markDmRead}
           media={media}
