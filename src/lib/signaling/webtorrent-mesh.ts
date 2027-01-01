@@ -358,9 +358,14 @@ export class WebTorrentMesh {
     }
   }
 
-  sendReaction(messageId: string, emoji: string | null): void {
+  sendReaction(messageId: string, emoji: string | null, targetPeerId?: string): void {
     if (!messageId || messageId.length > 128 || (emoji !== null && !["👍", "❤️", "😂", "😮", "🎉", "👏"].includes(emoji))) return;
     const encoded = JSON.stringify({ type: "reaction", messageId, emoji, peerId: toHex(this.peerId), author: this.displayName });
+    if (targetPeerId) {
+      const peer = this.peers.get(targetPeerId);
+      if (peer?.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
+      return;
+    }
     for (const peer of this.peers.values()) {
       if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
     }
