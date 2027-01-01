@@ -253,7 +253,7 @@ export class WebTorrentMesh {
       void this.handleTrackerMessage(data, socket);
     };
     socket.onerror = () => {
-      this.callbacks.onStatus(`Tracker connection error: ${endpoint}`);
+      // Tracker failures are handled silently; reconnect is scheduled on close.
     };
     socket.onclose = () => {
       if (this.sockets.get(endpoint) === socket) this.sockets.delete(endpoint);
