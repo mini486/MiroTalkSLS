@@ -57,6 +57,9 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   const [displayName, setDisplayName] = useState(
     () => globalThis.localStorage?.getItem("peer_name") ?? "",
   );
+  const [profileAvatar, setProfileAvatar] = useState<string | null>(
+    () => globalThis.localStorage?.getItem("mt_profile_avatar") ?? null,
+  );
   const [settings, setSettings] = useState<AppSettings>(() => createDefaultSettings());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("signaling");
@@ -88,6 +91,12 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   }, [media.stream]);
 
   useEffect(() => {
+    if (profileAvatar) globalThis.localStorage?.setItem("mt_profile_avatar", profileAvatar);
+    else globalThis.localStorage?.removeItem("mt_profile_avatar");
+    meshRef.current?.setProfileAvatar(profileAvatar);
+  }, [profileAvatar]);
+
+  useEffect(() => {
     if (chatVisible) setReadCount(messages.length);
   }, [chatVisible, messages.length]);
 
@@ -112,6 +121,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     const mesh = new WebTorrentMesh({
       roomCode,
       displayName,
+      profileAvatar,
       localStream: streamRef.current,
       rtcConfig: settings.webrtc,
       callbacks: {
@@ -181,6 +191,8 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           roomCode={roomCode}
           displayName={displayName}
           onDisplayNameChange={setDisplayName}
+          profileAvatar={profileAvatar}
+          onProfileAvatarChange={setProfileAvatar}
           media={media}
           onJoin={() => {
             globalThis.localStorage?.setItem("peer_name", displayName.trim());
@@ -236,7 +248,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
       </button>
 
       <main className="mt-stage">
-        <VideoGrid media={media} displayName={displayName} peers={peers} />
+        <VideoGrid media={media} displayName={displayName} profileAvatar={profileAvatar} peers={peers} />
       </main>
 
       <nav className="mt-bar" aria-label="Meeting controls">
