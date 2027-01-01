@@ -679,18 +679,18 @@ export class WebTorrentMesh {
         const report = raw as RTCStats & Record<string, unknown>;
         if (
           report.type === "candidate-pair" &&
-          report.state === "succeeded" &&
-          report.nominated === true &&
-          typeof report.currentRoundTripTime === "number"
+          report["state"] === "succeeded" &&
+          report["nominated"] === true &&
+          typeof report["currentRoundTripTime"] === "number"
         ) {
-          rttMs = Math.round(report.currentRoundTripTime * 1000);
+          rttMs = Math.round(report["currentRoundTripTime"] * 1000);
         }
         if (
           report.type === "inbound-rtp" &&
-          (report.kind === "audio" || report.kind === "video" || report.mediaType === "audio" || report.mediaType === "video")
+          (report["kind"] === "audio" || report["kind"] === "video" || report["mediaType"] === "audio" || report["mediaType"] === "video")
         ) {
-          if (typeof report.packetsReceived === "number") received += report.packetsReceived;
-          if (typeof report.packetsLost === "number") lost += Math.max(0, report.packetsLost);
+          if (typeof report["packetsReceived"] === "number") received += report["packetsReceived"];
+          if (typeof report["packetsLost"] === "number") lost += Math.max(0, report["packetsLost"]);
         }
       });
       const lossPercent = received + lost > 0 ? (lost / (received + lost)) * 100 : 0;
