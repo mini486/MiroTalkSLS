@@ -1244,3 +1244,5 @@
 @media (max-width: 640px) {
   .mt-ai-panel { right: 8px; top: 8px; bottom: 82px; width: calc(100vw - 16px); }
 }
+
+.mt-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
