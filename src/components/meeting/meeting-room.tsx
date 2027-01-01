@@ -9,9 +9,9 @@ import {
 import { useLocalMedia, type LocalMediaController } from "@/hooks/use-local-media";
 import { createDefaultSettings, type AppSettings } from "@/lib/settings";
 import { normalizeRoomCode } from "@/lib/room-code";
-import { WebTorrentMesh, type MeshFileMessage, type MeshPeer } from "@/lib/signaling/webtorrent-mesh";
+import { WebTorrentMesh, type MeshFileMessage, type MeshPeer, type MeshReaction } from "@/lib/signaling/webtorrent-mesh";
 import { cn } from "@/lib/utils";
-import { ChatWindow, readWidth, type ChatMessage, type ChatView } from "./chat-window";
+import { ChatWindow, readWidth, type ChatMessage, type ChatReaction, type ChatView } from "./chat-window";
 import { currentDeviceId, deviceList } from "./device-select";
 import { Fa } from "./fa";
 import { PreCall } from "./pre-call";
@@ -180,13 +180,26 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
       isRemote: false,
     };
     setMessages((current) => [...current, message]);
-    meshRef.current?.sendChat(body);
+    meshRef.current?.sendChat(body, message.id);
   };
 
   const sendGif = (url: string, title: string) => {
     const message: ChatMessage = { id: crypto.randomUUID(), author: displayName.trim() || "You", body: title, sentAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), isRemote: false, gifUrl: url };
     setMessages((current) => [...current, message]);
-    meshRef.current?.sendGif(url, title);
+    meshRef.current?.sendGif(url, title, message.id);
+  };
+
+  const reactToMessage = (messageId: string, emoji: string) => {
+    let nextEmoji: string | null = emoji;
+    setMessages((current) => current.map((message) => {
+      if (message.id !== messageId) return message;
+      const existing = message.reactions?.find((reaction) => reaction.peerId === "local");
+      if (existing?.emoji === emoji) nextEmoji = null;
+      const reactions = (message.reactions ?? []).filter((reaction) => reaction.peerId !== "local");
+      if (nextEmoji) reactions.push({ emoji: nextEmoji, peerId: "local", author: displayName.trim() || "You" });
+      return { ...message, reactions };
+    }));
+    meshRef.current?.sendReaction(messageId, nextEmoji);
   };
 
   const sendFile = (file: File) => {
