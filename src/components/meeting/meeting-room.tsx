@@ -196,6 +196,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         },
         onWhiteboardClear: () => setWhiteboardStrokes([]),
         onWhiteboardUndo: (strokeId: string) => setWhiteboardStrokes((current) => current.filter((stroke) => stroke.id !== strokeId)),
+        onWhiteboardErase: (strokeId: string) => setWhiteboardStrokes((current) => current.filter((stroke) => stroke.id !== strokeId)),
         onWhiteboardCursor: (cursor: MeshWhiteboardCursor) => {
           setWhiteboardCursors((current) => cursor.active
             ? [...current.filter((item) => item.peerId !== cursor.peerId), cursor]
@@ -299,6 +300,14 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
 
   const updateWhiteboardCursor = (x: number, y: number, active: boolean) => {
     meshRef.current?.sendWhiteboardCursor(x, y, active);
+  };
+
+  const eraseWhiteboardAt = (x: number, y: number) => {
+    const removedIds = meshRef.current?.eraseWhiteboardAt(x, y) ?? [];
+    if (removedIds.length > 0) {
+      const removed = new Set(removedIds);
+      setWhiteboardStrokes((current) => current.filter((stroke) => !removed.has(stroke.id)));
+    }
   };
 
   const addWhiteboardStroke = (color: string, points: MeshWhiteboardPoint[], shape: "freehand" | "line" | "rectangle" | "ellipse", width: number, fill: boolean) => {
@@ -564,6 +573,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           whiteboardCursors={whiteboardCursors}
           onWhiteboardCursor={updateWhiteboardCursor}
           onWhiteboardStroke={addWhiteboardStroke}
+          onEraseWhiteboard={eraseWhiteboardAt}
           onWhiteboardText={addWhiteboardText}
           onClearWhiteboard={clearWhiteboard}
           onUndoWhiteboard={undoWhiteboard}
