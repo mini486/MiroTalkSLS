@@ -173,7 +173,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         },
         onFile: (file: MeshFileMessage) => {
           const blob = new Blob([new Uint8Array(file.data).buffer], { type: file.type || "application/octet-stream" });
-          setMessages((current) => [...current, { id: file.id, author: file.author, body: "", sentAt: file.sentAt, isRemote: true, attachmentUrl: URL.createObjectURL(blob), attachmentName: file.name, attachmentSize: file.size }]);
+          setMessages((current) => [...current, { id: file.id, author: file.author, body: "", sentAt: file.sentAt, isRemote: true, attachmentUrl: URL.createObjectURL(blob), attachmentName: file.name, attachmentSize: file.size, ...(file.directPeerId ? { directPeerId: file.directPeerId } : {}) }]);
         },
       },
     });
@@ -273,14 +273,14 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     meshRef.current?.sendReaction(messageId, nextEmoji);
   };
 
-  const sendFile = (file: File) => {
+  const sendFile = (file: File, directPeerId?: string) => {
     if (file.size > 2 * 1024 * 1024) { setSignalingStatus("Files must be 2 MB or smaller."); return; }
-    const message: ChatMessage = { id: crypto.randomUUID(), author: displayName.trim() || "You", body: "", sentAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), isRemote: false, attachmentUrl: URL.createObjectURL(file), attachmentName: file.name, attachmentSize: file.size };
+    const message: ChatMessage = { id: crypto.randomUUID(), author: displayName.trim() || "You", body: "", sentAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), isRemote: false, attachmentUrl: URL.createObjectURL(file), attachmentName: file.name, attachmentSize: file.size, ...(directPeerId ? { directPeerId } : {}) };
     setMessages((current) => [...current, message]);
     const mesh = meshRef.current;
     if (!mesh) return;
     setFileTransferProgress(0);
-    void mesh.sendFile(file, setFileTransferProgress).then(() => {
+    void mesh.sendFile(file, setFileTransferProgress, directPeerId).then(() => {
       setFileTransferProgress(100);
       window.setTimeout(() => setFileTransferProgress(null), 1600);
     }).catch((error: unknown) => {
