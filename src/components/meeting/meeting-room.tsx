@@ -289,15 +289,6 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         </button>
         <button
           type="button"
-          className={cn(assistantOpen && "is-on")}
-          onClick={() => setAssistantOpen((open) => !open)}
-          aria-label="Open private Gemini assistant"
-          aria-pressed={assistantOpen}
-        >
-          <Fa icon="sparkles" />
-        </button>
-        <button
-          type="button"
           className={cn(chatVisible && "is-on")}
           onClick={() => togglePanel("chat")}
           aria-label="Toggle chat"
@@ -344,6 +335,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           onDockWidthChange={setDockWidth}
           onClose={() => setPanelOpen(false)}
           onInvite={() => void copyInvite()}
+          onGeminiClick={() => setAssistantOpen(true)}
           inviteLabel={inviteLabel}
           messages={messages}
           onSend={sendMessage}
