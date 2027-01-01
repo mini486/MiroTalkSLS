@@ -2023,3 +2023,15 @@
   background: #1d805044;
   color: #d1fae5;
 }
+
+
+.mt-whiteboard-fill-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #c4c4cc;
+  font-size: 10px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mt-whiteboard-fill-toggle input { width: 13px; height: 13px; accent-color: #6ee7b7; }
