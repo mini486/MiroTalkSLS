@@ -607,7 +607,7 @@ export function ChatWindow(props: ChatWindowProps) {
                   ) : null}
                   {message.gifUrl ? <img className="mt-chat-gif" src={message.gifUrl} alt={message.body || "GIF"} loading="lazy" /> : null}
                   {message.attachmentUrl ? <a className="mt-chat-file" href={message.attachmentUrl} download={message.attachmentName || "shared-file"}><Fa icon="file-arrow-down" /> <span>{message.attachmentName}</span><small>{message.attachmentSize ? `${(message.attachmentSize / 1024).toFixed(1)} KB` : ""}</small></a> : null}
-                  {!message.gifUrl && !message.attachmentUrl && message.body ? <MessageContent body={message.body} /> : null}
+                  {!message.poll && !message.gifUrl && !message.attachmentUrl && message.body ? <MessageContent body={message.body} /> : null}
                   <div className="mt-message-reactions">
                     {REACTION_EMOJIS.map((emoji) => {
                       const count = message.reactions?.filter((reaction) => reaction.emoji === emoji).length ?? 0;
