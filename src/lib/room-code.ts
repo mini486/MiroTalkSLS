@@ -1,7 +1,7 @@
 const ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 export function normalizeRoomCode(value: string): string {
-  return value.trim().toUpperCase().replace(/\s+/g, "").replace(/_/g, "-");
+  return value.trim().replace(/\s+/g, "").replace(/_/g, "-");
 }
 
 export function isValidRoomCode(value: string): boolean {
@@ -9,7 +9,7 @@ export function isValidRoomCode(value: string): boolean {
   return (
     normalized.length >= 4 &&
     normalized.length <= 64 &&
-    /^[A-Z0-9]+(?:-[A-Z0-9]+)*$/.test(normalized)
+    /^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/.test(normalized)
   );
 }
 
