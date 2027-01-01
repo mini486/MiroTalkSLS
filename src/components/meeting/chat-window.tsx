@@ -35,6 +35,7 @@ export interface ChatMessage {
   directPeerId?: string;
   receiptStatus?: "sent" | "delivered" | "read";
   isPinned?: boolean;
+  editedAt?: string;
 }
 
 export type ChatView = "chat" | "people" | "notes";
@@ -55,6 +56,7 @@ interface ChatWindowProps {
   onTypingChange: (peerId: string, isTyping: boolean) => void;
   onReact: (messageId: string, emoji: string, directPeerId?: string) => void;
   onPin: (messageId: string, pinned: boolean) => void;
+  onEdit: (messageId: string, body: string, directPeerId?: string) => void;
   onCreatePoll: (question: string, options: string[]) => void;
   onVotePoll: (pollId: string, optionIndex: number) => void;
   onSendGif: (url: string, title: string, directPeerId?: string) => void;
@@ -253,6 +255,7 @@ export function ChatWindow(props: ChatWindowProps) {
   const [notesDraft, setNotesDraft] = useState(props.sharedNotes);
   const [activeDmPeerId, setActiveDmPeerId] = useState<string | null>(null);
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [maximized, setMaximized] = useState(false);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(() => readWidth("mt_sidebar_width", 300));
@@ -339,6 +342,13 @@ export function ChatWindow(props: ChatWindowProps) {
   const send = () => {
     const body = draft.trim();
     if (!body) return;
+    if (editingMessageId) {
+      props.onEdit(editingMessageId, body, activeDmPeerId ?? undefined);
+      setEditingMessageId(null);
+      setDraft("");
+      setEmojiOpen(false);
+      return;
+    }
     props.onSend(body, replyingTo ?? undefined, activeDmPeerId ?? undefined);
     if (activeDmPeerId) props.onTypingChange(activeDmPeerId, false);
     if (typingTimerRef.current !== null) window.clearTimeout(typingTimerRef.current);
@@ -687,6 +697,10 @@ export function ChatWindow(props: ChatWindowProps) {
                       <Fa icon={copiedMessageId === message.id ? "check" : "copy"} />
                     </button>
                     {!message.directPeerId ? <button type="button" className={cn("mt-pin-message", message.isPinned && "is-pinned")} onClick={() => props.onPin(message.id, !message.isPinned)} aria-label={message.isPinned ? "Unpin message" : "Pin message"} title={message.isPinned ? "固定を解除" : "メッセージを固定"}><Fa icon="thumbtack" /></button> : null}
+                    {message.editedAt ? <small className="mt-message-edited">編集済み</small> : null}
+                    {!message.isRemote && message.body && !message.poll && !message.gifUrl && !message.attachmentUrl ? (
+                      <button type="button" className="mt-edit-message" onClick={() => { setEditingMessageId(message.id); setDraft(message.body); setReplyingTo(null); }} aria-label="Edit message" title="編集"><Fa icon="pen" /></button>
+                    ) : null}
                     <button type="button" className="mt-reply-button" onClick={() => setReplyingTo({ author: message.author, body: message.body || message.attachmentName || "メディア" })} aria-label={`Reply to ${message.author}`} title="返信">
                       <Fa icon="reply" />
                     </button>
@@ -770,6 +784,12 @@ export function ChatWindow(props: ChatWindowProps) {
               <button type="button" className="is-primary" disabled={!pollQuestion.trim() || pollOptions.filter((item) => item.trim()).length < 2} onClick={() => { props.onCreatePoll(pollQuestion, pollOptions.filter((item) => item.trim())); setPollOpen(false); setPollQuestion(""); setPollOptions(["", ""]); }}>投票を送信</button>
               <button type="button" onClick={() => setPollOpen(false)}>キャンセル</button>
             </div>
+          </div>
+        ) : null}
+        {editingMessageId ? (
+          <div className="mt-chat-editing">
+            <strong>メッセージを編集中</strong>
+            <button type="button" onClick={() => { setEditingMessageId(null); setDraft(""); }} aria-label="Cancel edit"><Fa icon="xmark" /></button>
           </div>
         ) : null}
         {replyingTo ? (
