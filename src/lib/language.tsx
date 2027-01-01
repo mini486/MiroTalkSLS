@@ -3,6 +3,15 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 export type Language = "en" | "ja";
 
 const translations: Record<string, string> = {
+  "Share invite": "招待を共有",
+  "Picture in picture": "小窓で表示",
+  "Flip my video": "映像を左右反転",
+  "Save my photo": "自分の写真を保存",
+  "Video settings": "映像の設定",
+  "Connection check": "接続の診断",
+  "More tools": "その他の機能",
+  "Turn on your camera first.": "先にカメラをオンにしてください。",
+  "This browser does not support this feature.": "このブラウザではこの機能を使えません。",
   "Delete for me": "自分の画面から削除",
   "Delete for everyone": "全員から削除",
   "Delete this message for everyone?": "このメッセージを全員の画面から削除しますか？",
