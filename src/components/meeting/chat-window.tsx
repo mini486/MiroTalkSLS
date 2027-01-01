@@ -11,6 +11,7 @@ import type { LocalMediaController } from "@/hooks/use-local-media";
 import type { MeshPeer } from "@/lib/signaling/webtorrent-mesh";
 import { cn } from "@/lib/utils";
 import { Fa } from "./fa";
+import { useLanguage } from "@/lib/language";
 
 export interface ChatMessage {
   id: string;
@@ -115,6 +116,7 @@ function Resizer({ label, width, min, max, direction, onChange, className }: Res
 
 export function ChatWindow(props: ChatWindowProps) {
   const { view, docked, messages, peers, media } = props;
+  const { t } = useLanguage();
   const [draft, setDraft] = useState("");
   const [filter, setFilter] = useState("");
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -210,7 +212,7 @@ export function ChatWindow(props: ChatWindowProps) {
       ref={windowRef}
       className={cn("mt-msger", docked && "is-docked", maximized && "is-max", `view-${view}`)}
       style={style}
-      aria-label="Chat and participants"
+      aria-label={t("Chat and participants")}
     >
       {docked ? (
         <Resizer
@@ -226,7 +228,7 @@ export function ChatWindow(props: ChatWindowProps) {
 
       <aside className="mt-sidebar">
         <header className="mt-msger-header" onPointerDown={drag}>
-          <h3>Participants ({connected.length + 1})</h3>
+          <h3>参加者（{connected.length + 1})</h3>
           <button type="button" className="mt-invite" onClick={props.onInvite}>
             <Fa icon="user-plus" /> {props.inviteLabel}
           </button>
@@ -234,7 +236,7 @@ export function ChatWindow(props: ChatWindowProps) {
             type="button"
             className="mt-narrow-only"
             onClick={() => props.onViewChange("chat")}
-            aria-label="Back to chat"
+            aria-label={t("Back to chat")}
           >
             <Fa icon="comments" />
           </button>
@@ -242,7 +244,7 @@ export function ChatWindow(props: ChatWindowProps) {
             type="button"
             className="mt-narrow-only"
             onClick={props.onClose}
-            aria-label="Close panel"
+            aria-label={t("Close panel")}
           >
             <Fa icon="xmark" />
           </button>
@@ -256,23 +258,23 @@ export function ChatWindow(props: ChatWindowProps) {
             <small>Ask anything</small>
           </span>
         </button>
-        <span className="mt-label">Room chat</span>
+        <span className="mt-label">ルームチャット</span>
         <button type="button" className="mt-room-item" onClick={() => props.onViewChange("chat")}>
           <span className="mt-person-avatar">
             <Fa icon="comments" />
           </span>
           <span>
-            <strong>Room chat</strong>
-            <small>Message everyone</small>
+            <strong>{t("Room chat")}</strong>
+            <small>全員にメッセージ</small>
           </span>
         </button>
-        <span className="mt-label">Participants</span>
+        <span className="mt-label">{t("Participants")}</span>
         <label className="mt-search">
           <Fa icon="magnifying-glass" />
           <input
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
-            placeholder="Filter participants"
+            placeholder={t("Filter participants")}
           />
         </label>
         <ul>
@@ -294,13 +296,13 @@ export function ChatWindow(props: ChatWindowProps) {
                   />
                 </>
               ) : (
-                <small>connected</small>
+                <small>接続中</small>
               )}
             </li>
           ))}
         </ul>
         {connected.length === 0 ? (
-          <p className="mt-hint">Share the invite link to add people.</p>
+          <p className="mt-hint">招待リンクを共有して参加者を追加できます。</p>
         ) : null}
       </aside>
 
@@ -317,14 +319,14 @@ export function ChatWindow(props: ChatWindowProps) {
       <div className="mt-chat">
         <header className="mt-msger-header" onPointerDown={drag}>
           <div>
-            <span className="mt-label">Chat</span>
-            <h3>Everyone</h3>
+            <span className="mt-label">{t("Chat")}</span>
+            <h3>{t("Everyone")}</h3>
           </div>
           <button
             type="button"
             className="mt-narrow-only"
             onClick={() => props.onViewChange("people")}
-            aria-label="Show participants"
+            aria-label={t("Show participants")}
           >
             <Fa icon="users" />
           </button>
@@ -353,18 +355,18 @@ export function ChatWindow(props: ChatWindowProps) {
           <button
             type="button"
             onClick={() => setMenuOpen((value) => !value)}
-            aria-label="Chat options"
+            aria-label={t("Chat options")}
             aria-expanded={menuOpen}
           >
             <Fa icon="ellipsis-vertical" />
           </button>
-          <button type="button" onClick={props.onClose} aria-label="Close chat">
+          <button type="button" onClick={props.onClose} aria-label={t("Close chat")}>
             <Fa icon="xmark" />
           </button>
           {menuOpen ? (
             <div className="mt-menu">
               <button type="button" onClick={save} disabled={messages.length === 0}>
-                <Fa icon="floppy-disk" /> Save all messages
+                <Fa icon="floppy-disk" /> {t("Save all messages")}
               </button>
               <button
                 type="button"
@@ -375,7 +377,7 @@ export function ChatWindow(props: ChatWindowProps) {
                   setMenuOpen(false);
                 }}
               >
-                <Fa icon="trash" /> Clear all messages
+                <Fa icon="trash" /> {t("Clear all messages")}
               </button>
             </div>
           ) : null}
@@ -385,8 +387,8 @@ export function ChatWindow(props: ChatWindowProps) {
           {messages.length === 0 ? (
             <div className="mt-empty">
               <Fa icon="comments" />
-              <h5>Start Conversation</h5>
-              <p>There are no messages here yet. Start a conversation by sending a message.</p>
+              <h5>{t("Start Conversation")}</h5>
+              <p>{t("There are no messages here yet. Start a conversation by sending a message.")}</p>
             </div>
           ) : (
             messages.map((message) => (
@@ -422,8 +424,8 @@ export function ChatWindow(props: ChatWindowProps) {
             rows={1}
             value={draft}
             maxLength={1000}
-            placeholder="Write a message..."
-            aria-label="Chat message"
+            placeholder={t("Write a message...")}
+            aria-label={t("Chat message")}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -435,7 +437,7 @@ export function ChatWindow(props: ChatWindowProps) {
           <button
             type="button"
             onClick={() => setEmojiOpen((value) => !value)}
-            aria-label="Emoji"
+            aria-label={t("Emoji")}
             aria-expanded={emojiOpen}
           >
             <Fa icon="face-smile" />
@@ -445,7 +447,7 @@ export function ChatWindow(props: ChatWindowProps) {
             className="mt-send"
             onClick={send}
             disabled={!draft.trim()}
-            aria-label="Send message"
+            aria-label={t("Send message")}
           >
             <Fa icon="paper-plane" />
           </button>
