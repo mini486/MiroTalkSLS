@@ -339,16 +339,8 @@ export function SettingsDialog({
               <p className="mt-1 text-xs leading-5 text-muted-foreground">{t("Toggle browser-native audio processing. Unsupported browsers may ignore these settings.")}</p>
             </div>
             <label className="flex items-center justify-between gap-4 rounded-xl border bg-background p-4">
-              <span><strong className="block text-sm font-medium">{t("Noise suppression")}</strong><small className="mt-1 block text-xs text-muted-foreground">{t("Reduce background noise.")}</small></span>
-              <input type="checkbox" className="h-4 w-4 accent-primary" checked={media.noiseSuppressionEnabled} onChange={media.toggleNoiseSuppression} />
-            </label>
-            <label className="flex items-center justify-between gap-4 rounded-xl border bg-background p-4">
-              <span><strong className="block text-sm font-medium">{t("Echo cancellation")}</strong><small className="mt-1 block text-xs text-muted-foreground">{t("Reduce audio feedback from speakers.")}</small></span>
-              <input type="checkbox" className="h-4 w-4 accent-primary" checked={media.echoCancellationEnabled} onChange={media.toggleEchoCancellation} />
-            </label>
-            <label className="flex items-center justify-between gap-4 rounded-xl border bg-background p-4">
-              <span><strong className="block text-sm font-medium">{t("Automatic gain control")}</strong><small className="mt-1 block text-xs text-muted-foreground">{t("Automatically adjust microphone input level.")}</small></span>
-              <input type="checkbox" className="h-4 w-4 accent-primary" checked={media.autoGainControlEnabled} onChange={media.toggleAutoGainControl} />
+              <span><strong className="block text-sm font-medium">{t("Noise cancellation")}</strong><small className="mt-1 block text-xs text-muted-foreground">{t("Reduces noise and echo, and evens out your volume.")}</small></span>
+              <input type="checkbox" className="h-4 w-4 accent-primary" checked={media.noiseCancelEnabled} onChange={media.toggleNoiseCancel} />
             </label>
           </TabsContent>
 

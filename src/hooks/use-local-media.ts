@@ -148,6 +148,14 @@ export function useLocalMedia() {
   const toggleNoiseSuppression = useCallback(() => setNoiseSuppressionEnabled((current) => !current), []);
   const toggleEchoCancellation = useCallback(() => setEchoCancellationEnabled((current) => !current), []);
   const toggleAutoGainControl = useCallback(() => setAutoGainControlEnabled((current) => !current), []);
+  // ノイズ抑制・エコー除去・音量自動調整をまとめて切り替える
+  const noiseCancelEnabled = noiseSuppressionEnabled && echoCancellationEnabled && autoGainControlEnabled;
+  const toggleNoiseCancel = useCallback(() => {
+    const next = !noiseCancelEnabled;
+    setNoiseSuppressionEnabled(next);
+    setEchoCancellationEnabled(next);
+    setAutoGainControlEnabled(next);
+  }, [noiseCancelEnabled]);
 
   useEffect(() => {
     const constraints: MediaTrackConstraints = lowBandwidthEnabled
@@ -235,6 +243,8 @@ export function useLocalMedia() {
     toggleNoiseSuppression,
     toggleEchoCancellation,
     toggleAutoGainControl,
+    noiseCancelEnabled,
+    toggleNoiseCancel,
     toggleLowBandwidth,
     startScreenShare,
     stopScreenShare,

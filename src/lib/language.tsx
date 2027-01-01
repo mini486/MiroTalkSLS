@@ -3,6 +3,8 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 export type Language = "en" | "ja";
 
 const translations: Record<string, string> = {
+  "Noise cancellation": "ノイズキャンセル",
+  "Reduces noise and echo, and evens out your volume.": "雑音とエコーを抑え、声の大きさをそろえます。",
   "Connecting to public WebTorrent trackers…": "接続先を探しています…",
   "Could not answer a peer offer.": "相手への接続応答に失敗しました。",
   "Could not create WebRTC offers.": "接続の準備に失敗しました。",

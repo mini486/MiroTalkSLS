@@ -188,9 +188,7 @@ export function PreCall({
               <small>{micOn ? (micLevel > 5 ? "音声を検出" : "入力待機") : "オフ"}</small>
             </div>
             <div className="mt-audio-processing">
-              <label><input type="checkbox" checked={media.noiseSuppressionEnabled} onChange={media.toggleNoiseSuppression} /> ノイズ抑制</label>
-              <label><input type="checkbox" checked={media.echoCancellationEnabled} onChange={media.toggleEchoCancellation} /> エコー除去</label>
-              <label><input type="checkbox" checked={media.autoGainControlEnabled} onChange={media.toggleAutoGainControl} /> 音量自動調整</label>
+              <label><input type="checkbox" checked={media.noiseCancelEnabled} onChange={media.toggleNoiseCancel} /> {t("Noise cancellation")}</label>
             </div>
             <small className="mt-audio-processing-note">ブラウザが対応している場合に適用されます。</small>
             {media.error ? (
