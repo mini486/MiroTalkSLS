@@ -2002,3 +2002,10 @@
   color: #f4f4f5;
   font-size: 11px;
 }
+
+
+.mt-whiteboard-remote-cursor { pointer-events: none; }
+.mt-whiteboard-remote-cursor text {
+  paint-order: stroke;
+  user-select: none;
+}
