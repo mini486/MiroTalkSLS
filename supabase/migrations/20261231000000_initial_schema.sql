@@ -6,9 +6,8 @@ create table if not exists public.rooms (
   title text,
   created_at timestamptz not null default now(),
   constraint rooms_room_code_format check (
-    room_code = upper(room_code)
-    and length(room_code) between 4 and 64
-    and room_code ~ '^[A-Z0-9]+(-[A-Z0-9]+)*$'
+    length(room_code) between 4 and 64
+    and room_code ~ '^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$'
   ),
   constraint rooms_title_length check (title is null or length(title) <= 120)
 );
@@ -37,13 +36,13 @@ declare
   normalized_code text;
   normalized_title text;
 begin
-  normalized_code := upper(regexp_replace(trim(p_room_code), '[[:space:]]+', '', 'g'));
+  normalized_code := regexp_replace(trim(p_room_code), '[[:space:]]+', '', 'g');
   normalized_title := nullif(trim(coalesce(p_title, '')), '');
 
   if normalized_code is null
      or length(normalized_code) < 4
      or length(normalized_code) > 64
-     or normalized_code !~ '^[A-Z0-9]+(-[A-Z0-9]+)*$' then
+     or normalized_code !~ '^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$' then
     raise exception 'Invalid room code' using errcode = '22023';
   end if;
 

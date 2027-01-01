@@ -3,12 +3,14 @@ import { generateRoomCode, isValidRoomCode, normalizeRoomCode } from "@/lib/room
 
 describe("room codes", () => {
   it("normalizes room codes for case, whitespace, and underscores", () => {
-    expect(normalizeRoomCode(" mtr_abcd_2345 ")).toBe("MTR-ABCD-2345");
+    expect(normalizeRoomCode(" mtr_abcd_2345 ")).toBe("mtr-abcd-2345");
   });
 
   it("accepts valid room codes and rejects malformed values", () => {
     expect(isValidRoomCode("MTR-ABCD-2345")).toBe(true);
     expect(isValidRoomCode("ROOM42")).toBe(true);
+    expect(isValidRoomCode("my-room42")).toBe(true);
+    expect(normalizeRoomCode("my-room42")).toBe("my-room42");
     expect(isValidRoomCode("A")).toBe(false);
     expect(isValidRoomCode("MTR--ABCD")).toBe(false);
     expect(isValidRoomCode("MTR-ABCD-")).toBe(false);
