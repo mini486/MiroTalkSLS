@@ -260,7 +260,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     meshRef.current?.sendPollVote(pollId, optionIndex);
   };
 
-  const reactToMessage = (messageId: string, emoji: string) => {
+  const reactToMessage = (messageId: string, emoji: string, directPeerId?: string) => {
     const current = messages.find((message) => message.id === messageId);
     const existing = current?.reactions?.find((reaction) => reaction.peerId === "local");
     const nextEmoji = existing?.emoji === emoji ? null : emoji;
@@ -270,7 +270,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
       if (nextEmoji) reactions.push({ emoji: nextEmoji, peerId: "local", author: displayName.trim() || "You" });
       return { ...message, reactions };
     }));
-    meshRef.current?.sendReaction(messageId, nextEmoji);
+    meshRef.current?.sendReaction(messageId, nextEmoji, directPeerId);
   };
 
   const sendFile = (file: File, directPeerId?: string) => {
