@@ -115,6 +115,7 @@ export interface WebTorrentMeshCallbacks {
   onSharedNotes: (notes: MeshSharedNotes) => void;
   onWhiteboardStroke: (stroke: MeshWhiteboardStroke) => void;
   onWhiteboardClear: () => void;
+  onWhiteboardUndo: (strokeId: string) => void;
   onFile: (file: MeshFileMessage) => void;
 }
 
@@ -325,6 +326,25 @@ export class WebTorrentMesh {
       if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
     }
     return stroke;
+  }
+
+  undoWhiteboardStroke(): string | null {
+    const ownPeerId = toHex(this.peerId);
+    let index = -1;
+    for (let current = this.whiteboardStrokes.length - 1; current >= 0; current -= 1) {
+      if (this.whiteboardStrokes[current]?.peerId === ownPeerId) {
+        index = current;
+        break;
+      }
+    }
+    if (index < 0) return null;
+    const [removed] = this.whiteboardStrokes.splice(index, 1);
+    if (!removed) return null;
+    const encoded = JSON.stringify({ type: "whiteboard-undo", strokeId: removed.id });
+    for (const peer of this.peers.values()) {
+      if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
+    }
+    return removed.id;
   }
 
   clearWhiteboard(): void {
@@ -908,6 +928,13 @@ export class WebTorrentMesh {
         const normalized = { ...stroke, peerId: entry.id };
         this.whiteboardStrokes = [...this.whiteboardStrokes, normalized].slice(-30);
         this.callbacks.onWhiteboardStroke(normalized);
+      } else if (data["type"] === "whiteboard-undo") {
+        const strokeId = data["strokeId"];
+        if (typeof strokeId !== "string" || strokeId.length === 0 || strokeId.length > 128) return;
+        const stroke = this.whiteboardStrokes.find((item) => item.id === strokeId);
+        if (!stroke || stroke.peerId !== entry.id) return;
+        this.whiteboardStrokes = this.whiteboardStrokes.filter((item) => item.id !== strokeId);
+        this.callbacks.onWhiteboardUndo(strokeId);
       } else if (data["type"] === "whiteboard-clear") {
         this.whiteboardStrokes = [];
         this.callbacks.onWhiteboardClear();

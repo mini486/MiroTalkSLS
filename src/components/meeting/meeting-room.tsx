@@ -194,6 +194,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           setWhiteboardStrokes((current) => current.some((item) => item.id === stroke.id) ? current : [...current, stroke].slice(-30));
         },
         onWhiteboardClear: () => setWhiteboardStrokes([]),
+        onWhiteboardUndo: (strokeId: string) => setWhiteboardStrokes((current) => current.filter((stroke) => stroke.id !== strokeId)),
         onFile: (file: MeshFileMessage) => {
           const blob = new Blob([new Uint8Array(file.data).buffer], { type: file.type || "application/octet-stream" });
           setMessages((current) => [...current, { id: file.id, author: file.author, body: "", sentAt: file.sentAt, isRemote: true, attachmentUrl: URL.createObjectURL(blob), attachmentName: file.name, attachmentSize: file.size, ...(file.directPeerId ? { directPeerId: file.directPeerId } : {}) }]);
@@ -293,6 +294,11 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   const addWhiteboardStroke = (color: string, points: MeshWhiteboardPoint[]) => {
     const stroke = meshRef.current?.sendWhiteboardStroke(color, points);
     if (stroke) setWhiteboardStrokes((current) => [...current, stroke].slice(-30));
+  };
+
+  const undoWhiteboard = () => {
+    const strokeId = meshRef.current?.undoWhiteboardStroke();
+    if (strokeId) setWhiteboardStrokes((current) => current.filter((stroke) => stroke.id !== strokeId));
   };
 
   const clearWhiteboard = () => {
@@ -542,6 +548,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           whiteboardStrokes={whiteboardStrokes}
           onWhiteboardStroke={addWhiteboardStroke}
           onClearWhiteboard={clearWhiteboard}
+          onUndoWhiteboard={undoWhiteboard}
           dmReadCounts={dmReadCounts}
           onMarkDmRead={markDmRead}
           media={media}
