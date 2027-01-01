@@ -14,6 +14,8 @@ interface LocalVideoProps {
   contain?: boolean;
   pinned?: boolean;
   activeSpeaker?: boolean;
+  connectionQuality?: "good" | "fair" | "poor" | "unknown";
+  rttMs?: number;
   onTogglePin?: (() => void) | undefined;
   className?: string;
 }
@@ -29,6 +31,8 @@ export function LocalVideo({
   contain = false,
   pinned = false,
   activeSpeaker = false,
+  connectionQuality,
+  rttMs,
   onTogglePin,
   className,
 }: LocalVideoProps) {
@@ -96,6 +100,15 @@ export function LocalVideo({
           <Fa icon="expand" />
         </button>
       </div>
+      {connectionQuality ? (
+        <span
+          className={cn("mt-quality-badge", `is-${connectionQuality}`)}
+          title={rttMs !== undefined ? `Connection round-trip time: ${rttMs} ms` : "Connection quality is being measured"}
+        >
+          <span className="mt-quality-dot" />
+          {connectionQuality === "good" ? "良好" : connectionQuality === "fair" ? "普通" : connectionQuality === "poor" ? "不安定" : "測定中"}
+        </span>
+      ) : null}
       {micOff ? (
         <span className="mt-badge" title="Microphone off">
           <Fa icon="microphone-slash" />
