@@ -89,7 +89,12 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
 
   useEffect(() => {
     meshRef.current?.setLocalStream(media.stream);
-  }, [media.stream]);
+    meshRef.current?.setMediaStatus(
+      Boolean(media.stream) && media.audioEnabled,
+      Boolean(media.stream) && media.videoEnabled,
+      media.isScreenSharing,
+    );
+  }, [media.stream, media.audioEnabled, media.videoEnabled, media.isScreenSharing]);
 
   useEffect(() => {
     if (profileAvatar) globalThis.localStorage?.setItem("mt_profile_avatar", profileAvatar);
@@ -162,6 +167,11 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         },
       },
     });
+    mesh.setMediaStatus(
+      Boolean(streamRef.current) && media.audioEnabled,
+      Boolean(streamRef.current) && media.videoEnabled,
+      media.isScreenSharing,
+    );
     meshRef.current = mesh;
     void mesh.connect(settings.signaling.endpoints.webtorrent).catch((error: unknown) => {
       setSignalingStatus(
