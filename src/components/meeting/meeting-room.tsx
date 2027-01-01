@@ -9,7 +9,7 @@ import {
 import { useLocalMedia, type LocalMediaController } from "@/hooks/use-local-media";
 import { createDefaultSettings, type AppSettings } from "@/lib/settings";
 import { normalizeRoomCode } from "@/lib/room-code";
-import { WebTorrentMesh, type MeshFileMessage, type MeshPeer, type MeshReaction, type MeshPoll, type MeshPollVote, type MeshSharedNotes, type MeshMessageReceipt } from "@/lib/signaling/webtorrent-mesh";
+import { WebTorrentMesh, type MeshFileMessage, type MeshPeer, type MeshReaction, type MeshPoll, type MeshPollVote, type MeshSharedNotes, type MeshMessageReceipt, type MeshPinEvent } from "@/lib/signaling/webtorrent-mesh";
 import { cn } from "@/lib/utils";
 import { ChatWindow, readWidth, type ChatMessage, type ChatPoll, type ChatView } from "./chat-window";
 import { currentDeviceId, deviceList } from "./device-select";
@@ -152,6 +152,9 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         onMessageReceipt: (receipt: MeshMessageReceipt) => {
           setMessages((current) => current.map((message) => message.id === receipt.messageId ? { ...message, receiptStatus: receipt.status } : message));
         },
+        onPin: (event: MeshPinEvent) => {
+          setMessages((current) => current.map((message) => ({ ...message, isPinned: event.pinned && message.id === event.messageId })));
+        },
         onReaction: (reaction: MeshReaction) => {
           setMessages((current) => current.map((message) => {
             if (message.id !== reaction.messageId) return message;
@@ -214,6 +217,11 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     } catch {
       setCopied(false);
     }
+  };
+
+  const pinMessage = (messageId: string, pinned: boolean) => {
+    setMessages((current) => current.map((message) => ({ ...message, isPinned: pinned && message.id === messageId })));
+    meshRef.current?.sendPin(messageId, pinned);
   };
 
   const markDmRead = (peerId: string, count: number) => {
@@ -471,6 +479,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           onSend={sendMessage}
           onTypingChange={sendTypingChange}
           onReact={reactToMessage}
+          onPin={pinMessage}
           onCreatePoll={createPoll}
           onVotePoll={votePoll}
           onSendGif={sendGif}
