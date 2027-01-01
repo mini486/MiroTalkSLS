@@ -144,7 +144,7 @@ export function PreCall({
         </div>
         <div className="mt-profile-picker">
           <span className="mt-profile-preview">
-            {profileAvatar ? <img src={profileAvatar} alt="Profile preview" /> : [...(displayName.trim() || "G")[0]].join("").toUpperCase()}
+            {profileAvatar ? <img src={profileAvatar} alt="Profile preview" /> : (displayName.trim() || "G").charAt(0).toUpperCase()}
           </span>
           <label className="mt-profile-upload">
             <Fa icon="image" /> {profileAvatar ? "Change profile photo" : "Set profile photo"}
