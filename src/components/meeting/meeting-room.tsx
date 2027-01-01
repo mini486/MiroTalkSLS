@@ -18,6 +18,7 @@ import { PreCall } from "./pre-call";
 import { SettingsDialog, type SettingsTab } from "./settings-dialog";
 import { VideoGrid } from "./video-grid";
 import { GeminiAssistant } from "./gemini-assistant";
+import { useLanguage } from "@/lib/language";
 
 function DeviceMenu({ media, kind }: { media: LocalMediaController; kind: "audio" | "video" }) {
   const list = deviceList(media, kind);
@@ -51,6 +52,7 @@ function DeviceMenu({ media, kind }: { media: LocalMediaController; kind: "audio
 
 export function MeetingRoom({ roomId }: { roomId: string }) {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const media = useLocalMedia();
   const roomCode = normalizeRoomCode(roomId);
   const [stage, setStage] = useState<"precall" | "meeting">("precall");
@@ -227,7 +229,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     setPanelOpen(!(panelOpen && view === next));
     setView(next);
   };
-  const inviteLabel = copied ? "Copied" : "Invite";
+  const inviteLabel = copied ? t("Copied") : t("Invite");
 
   return (
     <div
@@ -243,7 +245,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         <span className={connectedCount > 0 ? "mt-dot is-on" : "mt-dot"} />
         <span className="font-mono">{roomCode}</span>
         <span className="mt-status-text">
-          {connectedCount > 0 ? `${connectedCount + 1} participants` : signalingStatus}
+          {connectedCount > 0 ? `${connectedCount + 1} ${t("participants")}` : signalingStatus}
         </span>
       </button>
 
@@ -251,13 +253,13 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         <VideoGrid media={media} displayName={displayName} profileAvatar={profileAvatar} peers={peers} />
       </main>
 
-      <nav className="mt-bar" aria-label="Meeting controls">
+      <nav className="mt-bar" aria-label={t("Meeting controls")}>
         <div className="mt-split">
           <button
             type="button"
             className={cn(!micOn && "is-off")}
             onClick={toggleMedia(media.toggleAudio)}
-            aria-label="Toggle microphone"
+            aria-label={t("Toggle microphone")}
             aria-pressed={micOn}
           >
             <Fa icon={micOn ? "microphone" : "microphone-slash"} />
@@ -270,7 +272,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
             className={cn(!camOn && "is-off")}
             onClick={toggleMedia(media.toggleVideo)}
             disabled={media.isScreenSharing}
-            aria-label="Toggle camera"
+            aria-label={t("Toggle camera")}
             aria-pressed={camOn}
           >
             <Fa icon={camOn ? "video" : "video-slash"} />
@@ -282,7 +284,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           className={cn(media.isScreenSharing && "is-on")}
           onClick={() => void media.startScreenShare()}
           disabled={media.isStarting}
-          aria-label="Toggle screen sharing"
+          aria-label={t("Toggle screen sharing")}
           aria-pressed={media.isScreenSharing}
         >
           <Fa icon="desktop" />
@@ -291,7 +293,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           type="button"
           className={cn(chatVisible && "is-on")}
           onClick={() => togglePanel("chat")}
-          aria-label="Toggle chat"
+          aria-label={t("Toggle chat")}
           aria-pressed={chatVisible}
         >
           <Fa icon="comments" />
@@ -301,7 +303,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           type="button"
           className={cn(panelOpen && view === "people" && "is-on")}
           onClick={() => togglePanel("people")}
-          aria-label="Show participants"
+          aria-label={t("Show participants")}
           aria-expanded={panelOpen && view === "people"}
         >
           <Fa icon="users" />
@@ -310,15 +312,15 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         <button
           type="button"
           onClick={() => void copyInvite()}
-          aria-label={copied ? "Invite link copied" : "Copy invite link"}
+          aria-label={copied ? t("Invite link copied") : t("Copy invite link")}
           title={inviteLabel}
         >
           <Fa icon={copied ? "check" : "user-plus"} />
         </button>
-        <button type="button" onClick={() => openSettings("signaling")} aria-label="Settings">
+        <button type="button" onClick={() => openSettings("signaling")} aria-label={t("Settings")}>
           <Fa icon="gears" />
         </button>
-        <button type="button" className="is-exit" onClick={leaveRoom} aria-label="Leave meeting">
+        <button type="button" className="is-exit" onClick={leaveRoom} aria-label={t("Leave meeting")}>
           <Fa icon="phone-slash" />
         </button>
       </nav>
