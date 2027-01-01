@@ -4,6 +4,7 @@ import { Brand } from "@/components/brand";
 import { Fa } from "@/components/meeting/fa";
 import { generateRoomCode, isValidRoomCode, normalizeRoomCode } from "@/lib/room-code";
 import { createRoomMetadata } from "@/lib/room-metadata";
+import { useLanguage } from "@/lib/language";
 
 const FEATURES = [
   [
@@ -35,6 +36,7 @@ const FAQ = [
 
 export function LandingPage() {
   const navigate = useNavigate();
+  const { language, setLanguage, t } = useLanguage();
   const [suggestion, setSuggestion] = useState(() => generateRoomCode());
   const [roomInput, setRoomInput] = useState(suggestion);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +51,7 @@ export function LandingPage() {
     event.preventDefault();
     const roomId = normalizeRoomCode(roomInput);
     if (!isValidRoomCode(roomId)) {
-      setError("Use 4–64 letters, numbers or hyphens.");
+      setError(t("Use 4–64 letters, numbers or hyphens."));
       return;
     }
     // Only rooms made from the suggested name are new. Metadata is optional (Supabase).
@@ -68,9 +70,9 @@ export function LandingPage() {
           <Brand />
         </a>
         <nav aria-label="Primary">
-          <a href="#about">About</a>
-          <a href="#features">Features</a>
-          <a href="#faq">FAQ</a>
+          <a href="#about">{t("About")}</a>
+          <a href="#features">{t("Features")}</a>
+          <a href="#faq">{t("FAQ")}</a>
           <a
             href="https://github.com/mini486/MiroTalkSLS"
             target="_blank"
@@ -80,8 +82,12 @@ export function LandingPage() {
             <i className="fa-brands fa-github" aria-hidden="true" />
           </a>
           <a href="#roomName" className="mt-cta-link">
-            Start a meeting
+            {t("Start a meeting")}
           </a>
+          <div className="mt-language-switch" role="group" aria-label="Language">
+            <button type="button" className={language === "en" ? "is-active" : ""} aria-pressed={language === "en"} onClick={() => setLanguage("en")}>EN</button>
+            <button type="button" className={language === "ja" ? "is-active" : ""} aria-pressed={language === "ja"} onClick={() => setLanguage("ja")}>日本語</button>
+          </div>
         </nav>
       </header>
 
@@ -91,9 +97,9 @@ export function LandingPage() {
             <h1>
               MiroTalkSLS
               <br />
-              Free browser based Real-time video calls.
+              {t("Free browser based Real-time video calls.")}
               <br />
-              Simple, Secure, Fast.
+              {t("Simple, Secure, Fast.")}
             </h1>
             <p>
               Start your next video call with a single click. No download, plug-in, or login is
@@ -109,16 +115,16 @@ export function LandingPage() {
 
         <section className="mt-cta">
           <h3>
-            Pick a room name.
+            {t("Pick a room name.")}
             <br />
-            How about this one?
+            {t("How about this one?")}
           </h3>
           <form onSubmit={joinRoom}>
             <div className="mt-cta-row">
               <div className="mt-room-input">
                 <input
                   id="roomName"
-                  aria-label="Room name"
+                  aria-label={t("Room name")}
                   value={roomInput}
                   maxLength={64}
                   autoComplete="off"
@@ -129,7 +135,7 @@ export function LandingPage() {
                 />
                 <button
                   type="button"
-                  aria-label="Generate a new room name"
+                  aria-label={t("Generate a new room name")}
                   onClick={() => {
                     const next = generateRoomCode();
                     setSuggestion(next);
@@ -141,7 +147,7 @@ export function LandingPage() {
                 </button>
               </div>
               <button type="submit" className="mt-primary">
-                Join Room
+                {t("Join Room")}
               </button>
             </div>
             {error ? (
@@ -151,7 +157,7 @@ export function LandingPage() {
             ) : null}
             {recentRoom && isValidRoomCode(recentRoom) ? (
               <p className="mt-recent">
-                Your recent room:{" "}
+                {t("Your recent room:")}{" "}
                 <button type="button" onClick={() => openRoom(recentRoom)}>
                   {recentRoom}
                 </button>
@@ -161,7 +167,7 @@ export function LandingPage() {
         </section>
 
         <section id="about" className="mt-section">
-          <h2>About</h2>
+          <h2>{t("About")}</h2>
           <p>
             MiroTalkSLS is a serverless-signaling take on the MiroTalk experience: browsers meet
             through public WebTorrent trackers and then talk peer to peer. It is an independent
@@ -170,31 +176,31 @@ export function LandingPage() {
         </section>
 
         <section id="features" className="mt-section">
-          <h2>Features</h2>
+          <h2>{t("Features")}</h2>
           <div className="mt-features">
             {FEATURES.map(([icon, title, text]) => (
               <article key={title}>
                 <Fa icon={icon} />
-                <h3>{title}</h3>
-                <p>{text}</p>
+                <h3>{t(title)}</h3>
+                <p>{t(text)}</p>
               </article>
             ))}
           </div>
         </section>
 
         <section id="faq" className="mt-section">
-          <h2>FAQ</h2>
+          <h2>{t("FAQ")}</h2>
           {FAQ.map(([question, answer]) => (
             <details key={question}>
-              <summary>{question}</summary>
-              <p>{answer}</p>
+              <summary>{t(question)}</summary>
+              <p>{t(answer)}</p>
             </details>
           ))}
         </section>
       </main>
 
       <footer className="mt-footer">
-        MiroTalkSLS · UI inspired by MiroTalk P2P · Unofficial project
+        {t("MiroTalkSLS · UI inspired by MiroTalk P2P · Unofficial project")}
       </footer>
     </div>
   );
