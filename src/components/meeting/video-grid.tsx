@@ -32,6 +32,68 @@ export function VideoGrid({ media, displayName, profileAvatar = null, peers }: V
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [pinned, setPinned] = useState<string | null>(null);
+  const [activeSpeaker, setActiveSpeaker] = useState<string | null>(null);
+
+  // Measure audio energy locally in the browser; no audio is uploaded or recorded.
+  useEffect(() => {
+    const sources = [
+      { id: "local", stream: media.stream },
+      ...connected.map((peer) => ({ id: peer.id, stream: peer.stream })),
+    ].filter((item) => item.stream?.getAudioTracks().some((track) => track.readyState === "live"));
+    if (sources.length === 0 || typeof window === "undefined") {
+      setActiveSpeaker(null);
+      return;
+    }
+
+    const AudioContextClass = window.AudioContext;
+    if (!AudioContextClass) return;
+    const context = new AudioContextClass();
+    const meters = sources.map(({ id, stream }) => {
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.72;
+      const source = context.createMediaStreamSource(stream as MediaStream);
+      source.connect(analyser);
+      return { id, analyser, data: new Uint8Array(analyser.fftSize) };
+    });
+    let frame = 0;
+    let lastSpeaker = "";
+    let lastHeardAt = 0;
+    let lastUpdateAt = 0;
+    const sample = () => {
+      const now = performance.now();
+      let loudest: { id: string; level: number } | null = null;
+      for (const meter of meters) {
+        meter.analyser.getByteTimeDomainData(meter.data);
+        let sum = 0;
+        for (const value of meter.data) {
+          const normalized = (value - 128) / 128;
+          sum += normalized * normalized;
+        }
+        const level = Math.sqrt(sum / meter.data.length);
+        if (level > 0.035 && (!loudest || level > loudest.level)) loudest = { id: meter.id, level };
+      }
+      if (loudest) {
+        lastSpeaker = loudest.id;
+        lastHeardAt = now;
+      }
+      const next = now - lastHeardAt < 650 ? lastSpeaker : null;
+      if (next !== activeSpeakerRef.current && now - lastUpdateAt > 120) {
+        activeSpeakerRef.current = next;
+        lastUpdateAt = now;
+        setActiveSpeaker(next);
+      }
+      frame = window.requestAnimationFrame(sample);
+    };
+    const activeSpeakerRef = { current: activeSpeaker };
+    void context.resume().catch(() => undefined);
+    frame = window.requestAnimationFrame(sample);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      meters.forEach(({ analyser }) => analyser.disconnect());
+      void context.close().catch(() => undefined);
+    };
+  }, [media.stream, peers]);
 
   useEffect(() => {
     const element = ref.current;
@@ -70,6 +132,7 @@ export function VideoGrid({ media, displayName, profileAvatar = null, peers }: V
         contain={media.isScreenSharing}
         cameraOff={!media.videoEnabled && !media.isScreenSharing}
         micOff={!media.stream || !media.audioEnabled}
+        activeSpeaker={activeSpeaker === "local"}
         pinned={active === "local"}
         onTogglePin={togglePin("local")}
       />
@@ -80,6 +143,7 @@ export function VideoGrid({ media, displayName, profileAvatar = null, peers }: V
           label={peer.name}
           avatarUrl={peer.avatar ?? null}
           muted={false}
+          activeSpeaker={activeSpeaker === peer.id}
           pinned={active === peer.id}
           onTogglePin={togglePin(peer.id)}
         />
