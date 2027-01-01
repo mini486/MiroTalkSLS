@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { LocalMediaController } from "@/hooks/use-local-media";
 import { cn } from "@/lib/utils";
 import { getAvatarInitials, getAvatarStyle } from "@/lib/avatar";
@@ -33,6 +33,7 @@ export function PreCall({
   const { t } = useLanguage();
   const [mirror, setMirror] = useState(true);
   const [error, setError] = useState("");
+  const [micLevel, setMicLevel] = useState(0);
   const { startPreview, stream } = media;
   const micOn = Boolean(stream) && media.audioEnabled;
   const camOn = Boolean(stream) && (media.videoEnabled || media.isScreenSharing);
@@ -42,6 +43,51 @@ export function PreCall({
     void startPreview();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const track = stream?.getAudioTracks().find((item) => item.readyState === "live");
+    if (!track || !micOn || typeof window.AudioContext === "undefined") {
+      setMicLevel(0);
+      return;
+    }
+    let context: AudioContext;
+    try {
+      context = new window.AudioContext();
+    } catch {
+      return;
+    }
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.65;
+    const source = context.createMediaStreamSource(new MediaStream([track]));
+    source.connect(analyser);
+    const samples = new Uint8Array(analyser.fftSize);
+    let frame = 0;
+    let lastUpdate = 0;
+    const measure = () => {
+      analyser.getByteTimeDomainData(samples);
+      let sum = 0;
+      for (const sample of samples) {
+        const value = (sample - 128) / 128;
+        sum += value * value;
+      }
+      const level = Math.min(100, Math.round(Math.sqrt(sum / samples.length) * 300));
+      const now = performance.now();
+      if (now - lastUpdate > 100) {
+        setMicLevel(level);
+        lastUpdate = now;
+      }
+      frame = window.requestAnimationFrame(measure);
+    };
+    void context.resume().catch(() => undefined);
+    frame = window.requestAnimationFrame(measure);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      source.disconnect();
+      analyser.disconnect();
+      void context.close().catch(() => undefined);
+    };
+  }, [stream, micOn]);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -136,6 +182,11 @@ export function PreCall({
             </div>
             <DeviceSelect media={media} kind="video" />
             <DeviceSelect media={media} kind="audio" />
+            <div className="mt-mic-meter" aria-label="Microphone input level">
+              <span>マイク入力</span>
+              <div className="mt-mic-meter-track"><span style={{ width: `${micLevel}%` }} /></div>
+              <small>{micOn ? (micLevel > 5 ? "音声を検出" : "入力待機") : "オフ"}</small>
+            </div>
             {media.error ? (
               <p className="mt-notice" role="alert">
                 <Fa icon="triangle-exclamation" /> {media.error}
