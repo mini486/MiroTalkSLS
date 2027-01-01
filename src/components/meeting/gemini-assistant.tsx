@@ -32,7 +32,7 @@ export function GeminiAssistant({ onClose, inline = false }: { onClose: () => vo
       if (!response.ok || !data.answer) throw new Error(data.error || "Gemini request failed.");
       setMessages((current) => [...current, { role: "model" as const, text: data.answer as string }].slice(-12));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "t("Something went wrong.")");
+      setError(cause instanceof Error ? cause.message : t("Something went wrong."));
     } finally {
       setBusy(false);
     }
