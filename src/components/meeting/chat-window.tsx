@@ -74,6 +74,7 @@ interface ChatWindowProps {
   whiteboardCursors: MeshWhiteboardCursor[];
   onWhiteboardCursor: (x: number, y: number, active: boolean) => void;
   onWhiteboardStroke: (color: string, points: MeshWhiteboardPoint[], shape: "freehand" | "line" | "rectangle" | "ellipse", width: number, fill: boolean) => void;
+  onEraseWhiteboard: (x: number, y: number) => void;
   onWhiteboardText: (text: string, color: string, point: MeshWhiteboardPoint) => void;
   onClearWhiteboard: () => void;
   onUndoWhiteboard: () => void;
@@ -270,6 +271,7 @@ export function ChatWindow(props: ChatWindowProps) {
   const [whiteboardGridVisible, setWhiteboardGridVisible] = useState(true);
   const [draftStroke, setDraftStroke] = useState<MeshWhiteboardPoint[] | null>(null);
   const [whiteboardTextMode, setWhiteboardTextMode] = useState(false);
+  const [whiteboardEraserMode, setWhiteboardEraserMode] = useState(false);
   const [whiteboardTextDraft, setWhiteboardTextDraft] = useState("");
   const [activeDmPeerId, setActiveDmPeerId] = useState<string | null>(null);
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
@@ -281,6 +283,7 @@ export function ChatWindow(props: ChatWindowProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const whiteboardRef = useRef<SVGSVGElement>(null);
   const lastCursorSentAtRef = useRef(0);
+  const lastEraserSentAtRef = useRef(0);
   const typingTimerRef = useRef<number | null>(null);
   const connected = peers.filter((peer) => peer.state === "connected");
   const activeDmPeer = connected.find((peer) => peer.id === activeDmPeerId);
@@ -314,6 +317,10 @@ export function ChatWindow(props: ChatWindowProps) {
   const startWhiteboardDraw = (event: PointerEvent<SVGSVGElement>) => {
     const point = getWhiteboardPoint(event);
     props.onWhiteboardCursor(point.x, point.y, true);
+    if (whiteboardEraserMode) {
+      props.onEraseWhiteboard(point.x, point.y);
+      return;
+    }
     if (whiteboardTextMode) {
       if (whiteboardTextDraft.trim()) props.onWhiteboardText(whiteboardTextDraft, whiteboardColor, point);
       return;
@@ -329,7 +336,14 @@ export function ChatWindow(props: ChatWindowProps) {
       props.onWhiteboardCursor(point.x, point.y, true);
       lastCursorSentAtRef.current = now;
     }
-    if (whiteboardTextMode || !draftStroke) return;
+    if (whiteboardEraserMode) {
+      if (now - lastEraserSentAtRef.current > 70) {
+        props.onEraseWhiteboard(point.x, point.y);
+        lastEraserSentAtRef.current = now;
+      }
+      return;
+    }
+    if (whiteboardTextMode || whiteboardEraserMode || !draftStroke) return;
     setDraftStroke((current) => current ? [...current, point].slice(-120) : null);
   };
 
@@ -657,9 +671,10 @@ export function ChatWindow(props: ChatWindowProps) {
                 { value: "rectangle", label: "四角" },
                 { value: "ellipse", label: "円" },
               ] as const).map((tool) => (
-                <button type="button" key={tool.value} className={cn("mt-whiteboard-shape", whiteboardShape === tool.value && !whiteboardTextMode && "is-active")} onClick={() => { setWhiteboardShape(tool.value); setWhiteboardTextMode(false); }}>{tool.label}</button>
+                <button type="button" key={tool.value} className={cn("mt-whiteboard-shape", whiteboardShape === tool.value && !whiteboardTextMode && "is-active")} onClick={() => { setWhiteboardShape(tool.value); setWhiteboardTextMode(false); setWhiteboardEraserMode(false); }}>{tool.label}</button>
               ))}
-              <button type="button" className={cn("mt-whiteboard-text-toggle", whiteboardTextMode && "is-active")} onClick={() => setWhiteboardTextMode((value) => !value)} aria-pressed={whiteboardTextMode} title="テキストを配置">T</button>
+              <button type="button" className={cn("mt-whiteboard-shape", whiteboardEraserMode && "is-active")} onClick={() => { setWhiteboardEraserMode((value) => !value); setWhiteboardTextMode(false); }} aria-pressed={whiteboardEraserMode} title="消しゴム">消しゴム</button>
+              <button type="button" className={cn("mt-whiteboard-text-toggle", whiteboardTextMode && "is-active")} onClick={() => { setWhiteboardTextMode((value) => !value); setWhiteboardEraserMode(false); }} aria-pressed={whiteboardTextMode} title="テキストを配置">T</button>
               {whiteboardTextMode ? <input className="mt-whiteboard-text-input" value={whiteboardTextDraft} maxLength={200} onChange={(event) => setWhiteboardTextDraft(event.target.value)} placeholder="配置する文字..." aria-label="Whiteboard text" /> : null}
               <span>太さ</span>
               {[2, 5, 8, 12].map((width) => <button type="button" key={width} className={cn("mt-whiteboard-shape", whiteboardWidth === width && "is-active")} onClick={() => setWhiteboardWidth(width)}>{width}px</button>)}
