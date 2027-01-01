@@ -212,7 +212,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     }
   };
 
-  const sendMessage = (body: string, replyTo?: { author: string; body: string }) => {
+  const sendMessage = (body: string, replyTo?: { author: string; body: string }, directPeerId?: string) => {
     const message: ChatMessage = {
       id: crypto.randomUUID(),
       author: displayName.trim() || "You",
@@ -220,9 +220,11 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
       sentAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       isRemote: false,
       ...(replyTo ? { replyTo } : {}),
+      ...(directPeerId ? { directPeerId } : {}),
     };
     setMessages((current) => [...current, message]);
-    meshRef.current?.sendChat(body, message.id, replyTo);
+    if (directPeerId) meshRef.current?.sendDirectMessage(directPeerId, body, message.id, replyTo);
+    else meshRef.current?.sendChat(body, message.id, replyTo);
   };
 
   const sendGif = (url: string, title: string) => {
