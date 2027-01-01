@@ -33,6 +33,7 @@ export interface ChatMessage {
   replyTo?: { author: string; body: string };
   poll?: ChatPoll;
   directPeerId?: string;
+  receiptStatus?: "sent" | "delivered" | "read";
 }
 
 export type ChatView = "chat" | "people" | "notes";
@@ -656,6 +657,7 @@ export function ChatWindow(props: ChatWindowProps) {
                   <div className="mt-msg-info">
                     <strong>{message.author}</strong>
                     <time>{message.sentAt}</time>
+                    {!message.isRemote && message.directPeerId ? <small className="mt-dm-receipt">{message.receiptStatus === "read" ? "既読" : message.receiptStatus === "delivered" ? "配信済み" : "送信済み"}</small> : null}
                     <button type="button" className="mt-reply-button" onClick={() => setReplyingTo({ author: message.author, body: message.body || message.attachmentName || "メディア" })} aria-label={`Reply to ${message.author}`} title="返信">
                       <Fa icon="reply" />
                     </button>
