@@ -12,6 +12,7 @@ import type { MeshPeer } from "@/lib/signaling/webtorrent-mesh";
 import { cn } from "@/lib/utils";
 import { Fa } from "./fa";
 import { useLanguage } from "@/lib/language";
+import { getAvatarInitials, getAvatarStyle } from "@/lib/avatar";
 
 export interface ChatMessage {
   id: string;
@@ -280,8 +281,11 @@ export function ChatWindow(props: ChatWindowProps) {
         <ul>
           {people.map((person) => (
             <li key={person.id}>
-              <span className="mt-person-avatar">
-                {person.avatar ? <img src={person.avatar} alt="" /> : [...person.name][0]?.toUpperCase()}
+              <span
+                className="mt-person-avatar"
+                style={!person.avatar ? getAvatarStyle(person.name) : undefined}
+              >
+                {person.avatar ? <img src={person.avatar} alt="" /> : getAvatarInitials(person.name)}
               </span>
               <span className="mt-person-name">{person.name}</span>
               {person.local ? (
@@ -393,7 +397,9 @@ export function ChatWindow(props: ChatWindowProps) {
           ) : (
             messages.map((message) => (
               <article key={message.id} className={message.isRemote ? "mt-msg" : "mt-msg is-mine"}>
-                <span className="mt-person-avatar">{[...message.author][0]?.toUpperCase()}</span>
+                <span className="mt-person-avatar" style={getAvatarStyle(message.author)}>
+                  {getAvatarInitials(message.author)}
+                </span>
                 <div className="mt-bubble">
                   <div className="mt-msg-info">
                     <strong>{message.author}</strong>
