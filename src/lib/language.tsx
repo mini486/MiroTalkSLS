@@ -1,0 +1,85 @@
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+
+export type Language = "en" | "ja";
+
+const translations: Record<string, string> = {
+  "About": "概要",
+  "Features": "機能",
+  "FAQ": "よくある質問",
+  "Start a meeting": "ミーティングを開始",
+  "Free browser based Real-time video calls.": "無料のブラウザ型リアルタイムビデオ通話。",
+  "Simple, Secure, Fast.": "シンプル、安全、高速。",
+  "Start your next video call with a single click. No download, plug-in, or login is required. Just get straight to talking, messaging, and sharing your screen.": "ワンクリックでビデオ通話を開始。ダウンロード、プラグイン、ログインは不要です。会話、メッセージ、画面共有をすぐに始められます。",
+  "Pick a room name.": "ルーム名を決めましょう。",
+  "How about this one?": "こちらはいかがですか？",
+  "Room name": "ルーム名",
+  "Generate a new room name": "新しいルーム名を生成",
+  "Join Room": "ルームに参加",
+  "Use 4–64 letters, numbers or hyphens.": "4〜64文字の英数字またはハイフンを使用してください。",
+  "Your recent room:": "最近のルーム：",
+  "No account": "アカウント不要",
+  "Pick a room name and join. No download, plug-in or login is required.": "ルーム名を決めて参加。ダウンロード、プラグイン、ログインは不要です。",
+  "Video and audio": "ビデオと音声",
+  "Camera and microphone go directly between browsers over WebRTC.": "カメラとマイクはWebRTCでブラウザ間を直接接続します。",
+  "Screen sharing": "画面共有",
+  "Share a screen or window with everyone in the room.": "ルーム内の全員と画面やウィンドウを共有できます。",
+  "Chat": "チャット",
+  "Messages travel over WebRTC data channels and are not stored.": "メッセージはWebRTCデータチャネルで送信され、保存されません。",
+  "Share a link": "リンクを共有",
+  "Every room has its own URL. Copy it and send it to your guests.": "各ルームには専用URLがあります。コピーして参加者に送れます。",
+  "Any device": "あらゆるデバイス",
+  "Works in modern desktop and mobile browsers.": "最新のデスクトップ・モバイルブラウザで動作します。",
+  "Each browser connects to at most 5 others, so this is meant for small rooms.": "各ブラウザは最大5台と接続するため、少人数のルーム向けです。",
+  "Is a server involved?": "サーバーは使いますか？",
+  "Public WebTorrent trackers help browsers find each other. Media and chat then go directly between browsers.": "公開WebTorrentトラッカーがブラウザ同士の発見を補助し、その後の映像・音声・チャットはブラウザ間で直接通信します。",
+  "Why can't I see the other person?": "相手が表示されないのはなぜですか？",
+  "Some networks block direct connections. A TURN server can be added in the meeting settings.": "ネットワークによっては直接接続がブロックされます。ミーティング設定でTURNサーバーを追加できます。",
+  "How many people can join?": "何人まで参加できますか？",
+  "MiroTalkSLS is a serverless-signaling take on the MiroTalk experience: browsers meet through public WebTorrent trackers and then talk peer to peer. It is an independent project and not an official MiroTalk service.": "MiroTalkSLSは、公開WebTorrentトラッカーでブラウザ同士を発見し、その後P2Pで通信する、サーバーレスシグナリング版のMiroTalk体験です。独立したプロジェクトであり、公式MiroTalkサービスではありません。",
+  "MiroTalkSLS · UI inspired by MiroTalk P2P · Unofficial project": "MiroTalkSLS · MiroTalk P2Pに着想を得たUI · 非公式プロジェクト",
+  "Please enter your name": "名前を入力してください",
+  "Camera preview": "カメラプレビュー",
+  "Requesting devices…": "デバイスを確認中…",
+  "Camera is off": "カメラはオフです",
+  "Click to turn on camera": "クリックしてカメラをオン",
+  "Display name": "表示名",
+  "Enter your name": "名前を入力",
+  "Join meeting": "ミーティングに参加",
+};
+
+interface LanguageContextValue {
+  language: Language;
+  setLanguage: (language: Language) => void;
+  t: (text: string) => string;
+}
+
+const LanguageContext = createContext<LanguageContextValue | null>(null);
+
+export function LanguageProvider({ children }: { children: ReactNode }) {
+  const [language, setLanguageState] = useState<Language>(() => {
+    const saved = globalThis.localStorage?.getItem("mt_language");
+    return saved === "ja" ? "ja" : "en";
+  });
+
+  const setLanguage = (next: Language) => {
+    setLanguageState(next);
+    globalThis.localStorage?.setItem("mt_language", next);
+  };
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
+  const value = useMemo(
+    () => ({ language, setLanguage, t: (text: string) => language === "ja" ? translations[text] ?? text : text }),
+    [language],
+  );
+
+  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
+}
+
+export function useLanguage() {
+  const context = useContext(LanguageContext);
+  if (!context) throw new Error("useLanguage must be used inside LanguageProvider");
+  return context;
+}
