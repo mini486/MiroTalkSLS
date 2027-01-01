@@ -58,6 +58,7 @@ interface ChatWindowProps {
   onReact: (messageId: string, emoji: string, directPeerId?: string) => void;
   onPin: (messageId: string, pinned: boolean) => void;
   onEdit: (messageId: string, body: string, directPeerId?: string) => void;
+  onDelete: (messageId: string, directPeerId?: string) => void;
   onCreatePoll: (question: string, options: string[]) => void;
   onVotePoll: (pollId: string, optionIndex: number) => void;
   onSendGif: (url: string, title: string, directPeerId?: string) => void;
@@ -697,6 +698,11 @@ export function ChatWindow(props: ChatWindowProps) {
                     <button type="button" className="mt-copy-message" onClick={() => void copyMessage(message)} aria-label="Copy message" title="コピー">
                       <Fa icon={copiedMessageId === message.id ? "check" : "copy"} />
                     </button>
+                    {!message.isRemote ? (
+                      <button type="button" className="mt-delete-message" onClick={() => { if (window.confirm("このメッセージを削除しますか？")) { props.onDelete(message.id, message.directPeerId); if (editingMessageId === message.id) { setEditingMessageId(null); setDraft(""); } } }} aria-label="Delete message" title="削除">
+                        <Fa icon="trash" />
+                      </button>
+                    ) : null}
                     {!message.directPeerId ? <button type="button" className={cn("mt-pin-message", message.isPinned && "is-pinned")} onClick={() => props.onPin(message.id, !message.isPinned)} aria-label={message.isPinned ? "Unpin message" : "Pin message"} title={message.isPinned ? "固定を解除" : "メッセージを固定"}><Fa icon="thumbtack" /></button> : null}
                     {message.editedAt ? <small className="mt-message-edited">編集済み</small> : null}
                     {!message.isRemote && message.body && !message.poll && !message.gifUrl && !message.attachmentUrl ? (
