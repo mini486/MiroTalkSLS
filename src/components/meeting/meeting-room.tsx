@@ -17,6 +17,7 @@ import { Fa } from "./fa";
 import { PreCall } from "./pre-call";
 import { SettingsDialog, type SettingsTab } from "./settings-dialog";
 import { VideoGrid } from "./video-grid";
+import { GeminiAssistant } from "./gemini-assistant";
 
 function DeviceMenu({ media, kind }: { media: LocalMediaController; kind: "audio" | "video" }) {
   const list = deviceList(media, kind);
@@ -68,6 +69,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   const [peers, setPeers] = useState<MeshPeer[]>([]);
   const [signalingStatus, setSignalingStatus] = useState("Not connected");
   const [copied, setCopied] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const meshRef = useRef<WebTorrentMesh | null>(null);
 
   const streamRef = useRef(media.stream);
