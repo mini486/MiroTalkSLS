@@ -87,6 +87,18 @@ const translations: Record<string, string> = {
   "Copied": "コピー済み",
   "Invite": "招待",
   "participants": "人が参加中",
+  "Private Gemini assistant": "自分専用のGeminiアシスタント",
+  "Gemini Assistant": "Geminiアシスタント",
+  "Private": "プライベート",
+  "Close assistant": "アシスタントを閉じる",
+  "How can I help?": "どのようなお手伝いができますか？",
+  "Ask a question or request a summary. Your AI conversation is visible only to you.": "質問や要約を依頼できます。AIとの会話は自分だけに表示されます。",
+  "You": "あなた",
+  "Gemini is thinking…": "Geminiが考えています…",
+  "Something went wrong.": "問題が発生しました。",
+  "Ask Gemini…": "Geminiに質問…",
+  "Message Gemini": "Geminiへのメッセージ",
+  "Send to Gemini": "Geminiに送信",
 };
 
 interface LanguageContextValue {

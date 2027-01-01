@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { Fa } from "./fa";
 import { useLanguage } from "@/lib/language";
 import { getAvatarInitials, getAvatarStyle } from "@/lib/avatar";
+import { GeminiAssistant } from "./gemini-assistant";
 
 export interface ChatMessage {
   id: string;
@@ -119,6 +120,7 @@ export function ChatWindow(props: ChatWindowProps) {
   const { view, docked, messages, peers, media } = props;
   const { t } = useLanguage();
   const [draft, setDraft] = useState("");
+  const [geminiActive, setGeminiActive] = useState(false);
   const [filter, setFilter] = useState("");
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -250,7 +252,7 @@ export function ChatWindow(props: ChatWindowProps) {
             <Fa icon="xmark" />
           </button>
         </header>
-        <button type="button" className="mt-room-item mt-gemini-item" onClick={props.onGeminiClick}>
+        <button type="button" className="mt-room-item mt-gemini-item" onClick={() => { setGeminiActive(true); props.onViewChange("chat"); props.onGeminiClick(); }}>
           <span className="mt-person-avatar mt-gemini-avatar">
             <img src="/google-gemini.svg" alt="" />
           </span>
@@ -260,7 +262,7 @@ export function ChatWindow(props: ChatWindowProps) {
           </span>
         </button>
         <span className="mt-label">ルームチャット</span>
-        <button type="button" className="mt-room-item" onClick={() => props.onViewChange("chat")}>
+        <button type="button" className="mt-room-item" onClick={() => { setGeminiActive(false); props.onViewChange("chat"); }}>
           <span className="mt-person-avatar">
             <Fa icon="comments" />
           </span>
@@ -321,6 +323,10 @@ export function ChatWindow(props: ChatWindowProps) {
       />
 
       <div className="mt-chat">
+        {geminiActive ? (
+          <GeminiAssistant inline onClose={() => setGeminiActive(false)} />
+        ) : (
+          <>
         <header className="mt-msger-header" onPointerDown={drag}>
           <div>
             <span className="mt-label">{t("Chat")}</span>
@@ -458,6 +464,8 @@ export function ChatWindow(props: ChatWindowProps) {
             <Fa icon="paper-plane" />
           </button>
         </div>
+          </>
+        )}
       </div>
     </section>
   );
