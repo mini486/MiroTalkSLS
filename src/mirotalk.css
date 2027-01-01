@@ -995,8 +995,8 @@
   .mt-chat-file { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 10px; border-radius: 9px; background: #ffffff12; color: #fff; text-decoration: none; }
   .mt-chat-file span { min-width: 0; overflow-wrap: anywhere; }
   .mt-chat-file small { margin-left: auto; color: #a6a6ae; white-space: nowrap; }
-  .mt-attach-button { width: 36px; height: 36px; border-radius: 9px; color: #fff; display: grid; place-items: center; cursor: pointer; flex: none; }
-  .mt-attach-button span { font-size: 11px; font-weight: 800; }
+  .mt-composer .mt-attach-button { width: 44px; height: 44px; border-radius: 12px; color: #fff; display: grid; place-items: center; cursor: pointer; flex: none; }
+  .mt-composer .mt-attach-button span { font-size: 15px; line-height: 1; font-weight: 900; letter-spacing: -0.04em; }
   .mt-attach-button:hover { background: #ffffff1f; }
   .mt-composer {
     display: flex;
