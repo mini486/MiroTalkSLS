@@ -10,7 +10,7 @@
   "theme_color": "#101827",
   "icons": [
     {
-      "src": "/mirotalk-sls-logo.svg",
+      "src": "/favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
