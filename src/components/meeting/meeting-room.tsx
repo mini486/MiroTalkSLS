@@ -70,6 +70,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   const [dockWidth, setDockWidth] = useState(() => readWidth("mt_dock_width", 360));
   const [readCount, setReadCount] = useState(0);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [fileTransferProgress, setFileTransferProgress] = useState<number | null>(null);
   const [peers, setPeers] = useState<MeshPeer[]>([]);
   const [signalingStatus, setSignalingStatus] = useState("Not connected");
   const [copied, setCopied] = useState(false);
@@ -214,7 +215,16 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     if (file.size > 2 * 1024 * 1024) { setSignalingStatus("Files must be 2 MB or smaller."); return; }
     const message: ChatMessage = { id: crypto.randomUUID(), author: displayName.trim() || "You", body: "", sentAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), isRemote: false, attachmentUrl: URL.createObjectURL(file), attachmentName: file.name, attachmentSize: file.size };
     setMessages((current) => [...current, message]);
-    void meshRef.current?.sendFile(file).catch((error: unknown) => setSignalingStatus(error instanceof Error ? error.message : "File transfer failed."));
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    setFileTransferProgress(0);
+    void mesh.sendFile(file, setFileTransferProgress).then(() => {
+      setFileTransferProgress(100);
+      window.setTimeout(() => setFileTransferProgress(null), 1600);
+    }).catch((error: unknown) => {
+      setFileTransferProgress(null);
+      setSignalingStatus(error instanceof Error ? error.message : "File transfer failed.");
+    });
   };
 
   const saveSettings = (next: AppSettings) => {
@@ -378,6 +388,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           onReact={reactToMessage}
           onSendGif={sendGif}
           onSendFile={sendFile}
+          fileTransferProgress={fileTransferProgress}
           onClear={() => {
             setMessages([]);
             setReadCount(0);

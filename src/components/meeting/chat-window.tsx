@@ -48,6 +48,7 @@ interface ChatWindowProps {
   onReact: (messageId: string, emoji: string) => void;
   onSendGif: (url: string, title: string) => void;
   onSendFile: (file: File) => void;
+  fileTransferProgress?: number | null;
   onClear: () => void;
   displayName: string;
   profileAvatar?: string | null;
@@ -594,6 +595,12 @@ export function ChatWindow(props: ChatWindowProps) {
                 {emoji}
               </button>
             ))}
+          </div>
+        ) : null}
+        {props.fileTransferProgress !== undefined && props.fileTransferProgress !== null ? (
+          <div className="mt-file-progress" role="status" aria-live="polite">
+            <div><span>{props.fileTransferProgress >= 100 ? "ファイル送信完了" : "ファイル送信中..."}</span><strong>{props.fileTransferProgress}%</strong></div>
+            <progress value={props.fileTransferProgress} max={100} />
           </div>
         ) : null}
         <div className="mt-composer">
