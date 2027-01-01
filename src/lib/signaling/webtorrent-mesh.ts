@@ -406,6 +406,21 @@ export class WebTorrentMesh {
   }
 
   private async handleTrackerMessage(data: Record<string, unknown>, sourceSocket: WebSocket): Promise<void> {
+    // WebTorrent tracker announce responses deliver offers in an array. Each
+    // offer carries the remote peer_id, offer_id, and SDP offer. Normalize
+    // each item into the single-offer shape handled below.
+    if (Array.isArray(data["offers"])) {
+      for (const item of data["offers"]) {
+        if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+        const offer = item as Record<string, unknown>;
+        if (!offer["peer_id"] || !offer["offer_id"] || !offer["offer"]) continue;
+        await this.handleTrackerMessage(
+          { ...data, ...offer, offers: undefined },
+          sourceSocket,
+        );
+      }
+      return;
+    }
     if (data["info_hash"] !== this.infoHash || data["peer_id"] === toBinary(this.peerId)) return;
     const remoteIdBytes = fromBinary(data["peer_id"]);
     if (!remoteIdBytes || remoteIdBytes.length !== 20) return;
