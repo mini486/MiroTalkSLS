@@ -1894,3 +1894,31 @@
   cursor: pointer;
 }
 .mt-delete-message:hover { background: #7f1d1d40; color: #fca5a5; }
+
+
+/* Browser-native microphone processing toggles in the pre-call screen. */
+.mt-audio-processing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+  padding: 8px 2px 0;
+}
+.mt-audio-processing label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #c4c4cc;
+  font-size: 10px;
+  cursor: pointer;
+}
+.mt-audio-processing input {
+  width: 13px;
+  height: 13px;
+  accent-color: #6ee7b7;
+}
+.mt-audio-processing-note {
+  display: block;
+  margin-top: 5px;
+  color: #85858f;
+  font-size: 9px;
+}
