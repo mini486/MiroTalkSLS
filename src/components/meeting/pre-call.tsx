@@ -155,7 +155,7 @@ export function PreCall({
           </p>
         ) : null}
         <button type="submit" className="mt-join">
-          Join meeting
+          {t("Join meeting")}
         </button>
       </form>
     </div>
