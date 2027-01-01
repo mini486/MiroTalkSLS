@@ -8,6 +8,7 @@ import "@fontsource/montserrat/latin-700.css";
 import "@fortawesome/fontawesome-free/css/all.min.css";
 import "./styles.css";
 import "./mirotalk.css";
+import "./chat-ui-overrides.css";
 
 // Keep the app dark by default, regardless of the operating-system theme.
 document.documentElement.classList.add("dark");
