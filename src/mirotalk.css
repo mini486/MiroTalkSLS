@@ -2042,3 +2042,13 @@
 .mt-whiteboard-tools > * { flex: none; white-space: nowrap; }
 .mt-whiteboard-tools .mt-whiteboard-shape { display: inline-flex; align-items: center; gap: 4px; width: auto; }
 .mt-whiteboard-fill-toggle { display: inline-flex; align-items: center; gap: 4px; }
+
+.mt-board-menu { min-width: 0; padding: 4px; border-radius: 10px; background: #000; color: #fff; border: 1px solid #ffffff26; }
+.mt-board-menu [role="menuitem"] { gap: 8px; padding: 6px 10px; font-size: 12px; color: #fff; cursor: pointer; }
+.mt-board-menu [role="menuitem"]:focus { background: #ffffff1f; color: #fff; }
+.mt-board-menu svg { width: 14px; height: 14px; }
+
+.mt-prejoin-card .mt-init-buttons { flex-wrap: nowrap; gap: 4px; justify-content: center; }
+.mt-prejoin-card .mt-init-buttons button { width: 44px; min-width: 0; }
+.mt-bar .mt-board-split .mt-chevron { display: grid !important; place-items: center; width: 18px; min-width: 18px; padding: 0; }
+@media (max-width: 420px) { .mt-bar { gap: 1px; padding-inline: 3px; } .mt-bar > button, .mt-bar .mt-split > button:first-child { width: 38px; min-width: 38px; } }

@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 export type Language = "en" | "ja";
 
 const translations: Record<string, string> = {
+  "Open whiteboard": "ホワイトボードを開く",
   "About": "概要",
   "Features": "機能",
   "FAQ": "よくある質問",
