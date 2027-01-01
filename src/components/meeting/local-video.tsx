@@ -13,6 +13,7 @@ interface LocalVideoProps {
   micOff?: boolean;
   contain?: boolean;
   pinned?: boolean;
+  activeSpeaker?: boolean;
   onTogglePin?: (() => void) | undefined;
   className?: string;
 }
@@ -27,6 +28,7 @@ export function LocalVideo({
   micOff = false,
   contain = false,
   pinned = false,
+  activeSpeaker = false,
   onTogglePin,
   className,
 }: LocalVideoProps) {
@@ -40,7 +42,7 @@ export function LocalVideo({
   }, [stream]);
 
   return (
-    <div ref={tileRef} className={cn("mt-tile", pinned && "is-pinned", className)}>
+    <div ref={tileRef} className={cn("mt-tile", pinned && "is-pinned", activeSpeaker && "is-speaking", className)}>
       {/* The video stays mounted when the camera is off so remote audio keeps playing. */}
       {stream ? (
         <video
@@ -99,7 +101,7 @@ export function LocalVideo({
           <Fa icon="microphone-slash" />
         </span>
       ) : null}
-      <span className="mt-name">{label}</span>
+      <span className="mt-name">{label}{activeSpeaker ? <span className="mt-speaking-indicator" aria-label="Speaking"> · Speaking</span> : null}</span>
     </div>
   );
 }
