@@ -99,7 +99,7 @@ const server = createServer(async (req, res) => {
     }
     const answer = (
       data?.output_text ||
-      data?.outputs?.filter((output) => output.type === "text").map((output) => output.text || "").join("") ||
+      data?.outputs?.flatMap((output) => output.type === "model_output" ? (output.content || []) : [output]).filter((part) => part.type === "text").map((part) => part.text || "").join("") ||
       data?.steps?.flatMap((step) => step.content || []).filter((part) => part.type === "text").map((part) => part.text || "").join("")
     )?.trim();
     if (!answer) return send(res, 502, { error: "Gemini returned an empty response." });
