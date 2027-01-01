@@ -42,6 +42,12 @@ export interface MeshPollVote {
   optionIndex: number;
 }
 
+export interface MeshMessageDelete {
+  messageId: string;
+  peerId: string;
+  directPeerId?: string;
+}
+
 export interface MeshMessageEdit {
   messageId: string;
   body: string;
@@ -93,6 +99,7 @@ export interface WebTorrentMeshCallbacks {
   onMessageReceipt: (receipt: MeshMessageReceipt) => void;
   onPin: (event: MeshPinEvent) => void;
   onMessageEdit: (edit: MeshMessageEdit) => void;
+  onMessageDelete: (deletion: MeshMessageDelete) => void;
   onReaction: (reaction: MeshReaction) => void;
   onPoll: (poll: MeshPoll) => void;
   onPollVote: (vote: MeshPollVote) => void;
@@ -383,6 +390,19 @@ export class WebTorrentMesh {
   sendReaction(messageId: string, emoji: string | null, targetPeerId?: string): void {
     if (!messageId || messageId.length > 128 || (emoji !== null && !["👍", "❤️", "😂", "😮", "🎉", "👏"].includes(emoji))) return;
     const encoded = JSON.stringify({ type: "reaction", messageId, emoji, peerId: toHex(this.peerId), author: this.displayName });
+    if (targetPeerId) {
+      const peer = this.peers.get(targetPeerId);
+      if (peer?.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
+      return;
+    }
+    for (const peer of this.peers.values()) {
+      if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
+    }
+  }
+
+  sendMessageDelete(messageId: string, targetPeerId?: string): void {
+    if (!messageId || messageId.length > 128) return;
+    const encoded = JSON.stringify({ type: "message-delete", messageId, ...(targetPeerId ? { direct: true } : {}) });
     if (targetPeerId) {
       const peer = this.peers.get(targetPeerId);
       if (peer?.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
@@ -884,6 +904,11 @@ export class WebTorrentMesh {
         if (direct === true && entry.channel?.readyState === "open" && entry.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) {
           entry.channel.send(JSON.stringify({ type: "message-receipt", messageId: id, status: "delivered" }));
         }
+      } else if (data["type"] === "message-delete") {
+        const messageId = data["messageId"];
+        const direct = data["direct"];
+        if (typeof messageId !== "string" || messageId.length === 0 || messageId.length > 128 || (direct !== undefined && typeof direct !== "boolean")) return;
+        this.callbacks.onMessageDelete({ messageId, peerId: entry.id, ...(direct === true ? { directPeerId: entry.id } : {}) });
       } else if (data["type"] === "message-edit") {
         const messageId = data["messageId"];
         const body = data["body"];

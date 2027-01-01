@@ -9,7 +9,7 @@ import {
 import { useLocalMedia, type LocalMediaController } from "@/hooks/use-local-media";
 import { createDefaultSettings, type AppSettings } from "@/lib/settings";
 import { normalizeRoomCode } from "@/lib/room-code";
-import { WebTorrentMesh, type MeshFileMessage, type MeshPeer, type MeshReaction, type MeshPoll, type MeshPollVote, type MeshSharedNotes, type MeshMessageReceipt, type MeshPinEvent, type MeshMessageEdit } from "@/lib/signaling/webtorrent-mesh";
+import { WebTorrentMesh, type MeshFileMessage, type MeshPeer, type MeshReaction, type MeshPoll, type MeshPollVote, type MeshSharedNotes, type MeshMessageReceipt, type MeshPinEvent, type MeshMessageEdit, type MeshMessageDelete } from "@/lib/signaling/webtorrent-mesh";
 import { cn } from "@/lib/utils";
 import { ChatWindow, readWidth, type ChatMessage, type ChatPoll, type ChatView } from "./chat-window";
 import { currentDeviceId, deviceList } from "./device-select";
@@ -158,6 +158,15 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         onMessageEdit: (edit: MeshMessageEdit) => {
           setMessages((current) => current.map((message) => message.id === edit.messageId && message.isRemote && message.peerId === edit.peerId && (!message.directPeerId || message.directPeerId === edit.directPeerId) ? { ...message, body: edit.body, editedAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) } : message));
         },
+        onMessageDelete: (deletion: MeshMessageDelete) => {
+          setMessages((current) => current.filter((message) => {
+            const isAuthor = message.isRemote && message.peerId === deletion.peerId;
+            const isSameThread = !message.directPeerId || message.directPeerId === deletion.directPeerId;
+            if (message.id !== deletion.messageId || !isAuthor || !isSameThread) return true;
+            if (message.attachmentUrl?.startsWith("blob:")) URL.revokeObjectURL(message.attachmentUrl);
+            return false;
+          }));
+        },
         onReaction: (reaction: MeshReaction) => {
           setMessages((current) => current.map((message) => {
             if (message.id !== reaction.messageId) return message;
@@ -220,6 +229,14 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     } catch {
       setCopied(false);
     }
+  };
+
+  const deleteMessage = (messageId: string, directPeerId?: string) => {
+    const message = messages.find((item) => item.id === messageId);
+    if (!message || message.isRemote) return;
+    if (message.attachmentUrl?.startsWith("blob:")) URL.revokeObjectURL(message.attachmentUrl);
+    setMessages((current) => current.filter((item) => item.id !== messageId));
+    meshRef.current?.sendMessageDelete(messageId, directPeerId);
   };
 
   const editMessage = (messageId: string, body: string, directPeerId?: string) => {
@@ -491,6 +508,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           onReact={reactToMessage}
           onPin={pinMessage}
           onEdit={editMessage}
+          onDelete={deleteMessage}
           onCreatePoll={createPoll}
           onVotePoll={votePoll}
           onSendGif={sendGif}
