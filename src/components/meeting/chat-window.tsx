@@ -73,7 +73,7 @@ interface ChatWindowProps {
   whiteboardStrokes: MeshWhiteboardStroke[];
   whiteboardCursors: MeshWhiteboardCursor[];
   onWhiteboardCursor: (x: number, y: number, active: boolean) => void;
-  onWhiteboardStroke: (color: string, points: MeshWhiteboardPoint[], shape: "freehand" | "line" | "rectangle" | "ellipse", width: number) => void;
+  onWhiteboardStroke: (color: string, points: MeshWhiteboardPoint[], shape: "freehand" | "line" | "rectangle" | "ellipse", width: number, fill: boolean) => void;
   onWhiteboardText: (text: string, color: string, point: MeshWhiteboardPoint) => void;
   onClearWhiteboard: () => void;
   onUndoWhiteboard: () => void;
@@ -266,6 +266,7 @@ export function ChatWindow(props: ChatWindowProps) {
   const [whiteboardColor, setWhiteboardColor] = useState<string>(WHITEBOARD_COLORS[1] ?? "#6ee7b7");
   const [whiteboardShape, setWhiteboardShape] = useState<"freehand" | "line" | "rectangle" | "ellipse">("freehand");
   const [whiteboardWidth, setWhiteboardWidth] = useState(5);
+  const [whiteboardFillEnabled, setWhiteboardFillEnabled] = useState(false);
   const [whiteboardGridVisible, setWhiteboardGridVisible] = useState(true);
   const [draftStroke, setDraftStroke] = useState<MeshWhiteboardPoint[] | null>(null);
   const [whiteboardTextMode, setWhiteboardTextMode] = useState(false);
@@ -335,7 +336,7 @@ export function ChatWindow(props: ChatWindowProps) {
   const finishWhiteboardDraw = (event: PointerEvent<SVGSVGElement>) => {
     if (whiteboardTextMode || !draftStroke) return;
     const points = [...draftStroke, getWhiteboardPoint(event)].slice(-120);
-    if (points.length > 1) props.onWhiteboardStroke(whiteboardColor, points, whiteboardShape, whiteboardWidth);
+    if (points.length > 1) props.onWhiteboardStroke(whiteboardColor, points, whiteboardShape, whiteboardWidth, whiteboardFillEnabled);
     setDraftStroke(null);
   };
 
@@ -663,6 +664,7 @@ export function ChatWindow(props: ChatWindowProps) {
               <span>太さ</span>
               {[2, 5, 8, 12].map((width) => <button type="button" key={width} className={cn("mt-whiteboard-shape", whiteboardWidth === width && "is-active")} onClick={() => setWhiteboardWidth(width)}>{width}px</button>)}
               <button type="button" className={cn("mt-whiteboard-shape", whiteboardGridVisible && "is-active")} onClick={() => setWhiteboardGridVisible((value) => !value)} title="グリッド表示切替">グリッド</button>
+              <label className="mt-whiteboard-fill-toggle"><input type="checkbox" checked={whiteboardFillEnabled} onChange={(event) => setWhiteboardFillEnabled(event.target.checked)} /> 塗りつぶし</label>
               <span>ペンの色</span>
               {WHITEBOARD_COLORS.map((color) => (
                 <button type="button" key={color} className={cn("mt-whiteboard-color", whiteboardColor === color && "is-selected")} style={{ background: color }} onClick={() => setWhiteboardColor(color)} aria-label={`Pen color ${color}`} aria-pressed={whiteboardColor === color} />
@@ -681,16 +683,16 @@ export function ChatWindow(props: ChatWindowProps) {
                 const end = stroke.points[stroke.points.length - 1] ?? start;
                 if (stroke.text) return <text key={stroke.id} x={start.x} y={start.y} fill={stroke.color} fontSize="28" fontWeight="600" fontFamily="Arial, sans-serif">{stroke.text}</text>;
                 if (stroke.shape === "line") return <line key={stroke.id} x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke={stroke.color} strokeWidth={stroke.width ?? 5} strokeLinecap="round" vectorEffect="non-scaling-stroke" />;
-                if (stroke.shape === "rectangle") return <rect key={stroke.id} x={Math.min(start.x, end.x)} y={Math.min(start.y, end.y)} width={Math.abs(end.x - start.x)} height={Math.abs(end.y - start.y)} fill="none" stroke={stroke.color} strokeWidth={stroke.width ?? 5} vectorEffect="non-scaling-stroke" />;
-                if (stroke.shape === "ellipse") return <ellipse key={stroke.id} cx={(start.x + end.x) / 2} cy={(start.y + end.y) / 2} rx={Math.abs(end.x - start.x) / 2} ry={Math.abs(end.y - start.y) / 2} fill="none" stroke={stroke.color} strokeWidth={stroke.width ?? 5} vectorEffect="non-scaling-stroke" />;
+                if (stroke.shape === "rectangle") return <rect key={stroke.id} x={Math.min(start.x, end.x)} y={Math.min(start.y, end.y)} width={Math.abs(end.x - start.x)} height={Math.abs(end.y - start.y)} fill={stroke.fill ? stroke.color : "none"} fillOpacity={stroke.fill ? 0.22 : 1} stroke={stroke.color} strokeWidth={stroke.width ?? 5} vectorEffect="non-scaling-stroke" />;
+                if (stroke.shape === "ellipse") return <ellipse key={stroke.id} cx={(start.x + end.x) / 2} cy={(start.y + end.y) / 2} rx={Math.abs(end.x - start.x) / 2} ry={Math.abs(end.y - start.y) / 2} fill={stroke.fill ? stroke.color : "none"} fillOpacity={stroke.fill ? 0.22 : 1} stroke={stroke.color} strokeWidth={stroke.width ?? 5} vectorEffect="non-scaling-stroke" />;
                 return <polyline key={stroke.id} points={stroke.points.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke={stroke.color} strokeWidth={stroke.width ?? 5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />;
               })}
               {draftStroke ? (() => {
                 const start = draftStroke[0] ?? { x: 0, y: 0 };
                 const end = draftStroke[draftStroke.length - 1] ?? start;
                 if (whiteboardShape === "line") return <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke={whiteboardColor} strokeWidth={whiteboardWidth} strokeLinecap="round" vectorEffect="non-scaling-stroke" />;
-                if (whiteboardShape === "rectangle") return <rect x={Math.min(start.x, end.x)} y={Math.min(start.y, end.y)} width={Math.abs(end.x - start.x)} height={Math.abs(end.y - start.y)} fill="none" stroke={whiteboardColor} strokeWidth="5" vectorEffect="non-scaling-stroke" />;
-                if (whiteboardShape === "ellipse") return <ellipse cx={(start.x + end.x) / 2} cy={(start.y + end.y) / 2} rx={Math.abs(end.x - start.x) / 2} ry={Math.abs(end.y - start.y) / 2} fill="none" stroke={whiteboardColor} strokeWidth="5" vectorEffect="non-scaling-stroke" />;
+                if (whiteboardShape === "rectangle") return <rect x={Math.min(start.x, end.x)} y={Math.min(start.y, end.y)} width={Math.abs(end.x - start.x)} height={Math.abs(end.y - start.y)} fill={whiteboardFillEnabled ? whiteboardColor : "none"} fillOpacity={whiteboardFillEnabled ? 0.22 : 1} stroke={whiteboardColor} strokeWidth={whiteboardWidth} vectorEffect="non-scaling-stroke" />;
+                if (whiteboardShape === "ellipse") return <ellipse cx={(start.x + end.x) / 2} cy={(start.y + end.y) / 2} rx={Math.abs(end.x - start.x) / 2} ry={Math.abs(end.y - start.y) / 2} fill={whiteboardFillEnabled ? whiteboardColor : "none"} fillOpacity={whiteboardFillEnabled ? 0.22 : 1} stroke={whiteboardColor} strokeWidth={whiteboardWidth} vectorEffect="non-scaling-stroke" />;
                 return <polyline points={draftStroke.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke={whiteboardColor} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />;
               })() : null}
               {props.whiteboardCursors.map((cursor) => {
