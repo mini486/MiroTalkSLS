@@ -3,6 +3,7 @@ import type { WebRtcConfig } from "../webrtc/config";
 export interface MeshPeer {
   id: string;
   name: string;
+  avatar?: string | null;
   stream: MediaStream | null;
   state: RTCPeerConnectionState;
 }
@@ -27,6 +28,7 @@ interface PeerEntry {
   pc: RTCPeerConnection;
   channel: RTCDataChannel | null;
   name: string;
+  avatar: string | null;
   stream: MediaStream;
   announcedOfferId?: string;
   answeredRemoteOffer?: boolean;
@@ -113,7 +115,8 @@ function safeJson(value: unknown): Record<string, unknown> | null {
  */
 export class WebTorrentMesh {
   private readonly roomCode: string;
-  private readonly displayName: string;\n  private profileAvatar: string | null;
+  private readonly displayName: string;
+  private profileAvatar: string | null;
   private localStream: MediaStream | null;
   private readonly rtcConfig: WebRtcConfig;
   private readonly callbacks: WebTorrentMeshCallbacks;
@@ -131,12 +134,15 @@ export class WebTorrentMesh {
   constructor(options: {
     roomCode: string;
     displayName: string;
+    profileAvatar?: string | null;
     localStream: MediaStream | null;
     rtcConfig: WebRtcConfig;
     callbacks: WebTorrentMeshCallbacks;
   }) {
     this.roomCode = options.roomCode;
-    this.displayName = options.displayName.trim().slice(0, 48) || "Guest";\n    this.profileAvatar = options.profileAvatar ?? null;
+    this.displayName = options.displayName.trim().slice(0, 48) || "Guest";
+    this.profileAvatar = options.profileAvatar ?? null;
+    this.profileAvatar = options.profileAvatar ?? null;
     this.localStream = options.localStream;
     this.rtcConfig = options.rtcConfig;
     this.callbacks = options.callbacks;
@@ -154,7 +160,15 @@ export class WebTorrentMesh {
     }, TRACKER_ANNOUNCE_INTERVAL);
   }
 
-  setProfileAvatar(avatar: string | null): void {\n    this.profileAvatar = avatar;\n    const message = JSON.stringify({ type: "profile", avatar });\n    for (const peer of this.peers.values()) {\n      if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(message);\n    }\n  }\n\n  /** Swap outgoing tracks (screen share, device change) without renegotiating. */
+  setProfileAvatar(avatar: string | null): void {
+    this.profileAvatar = avatar;
+    const message = JSON.stringify({ type: "profile", avatar });
+    for (const peer of this.peers.values()) {
+      if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(message);
+    }
+  }
+
+  /** Swap outgoing tracks (screen share, device change) without renegotiating. */
   setLocalStream(stream: MediaStream | null): void {
     this.localStream = stream;
     for (const peer of [...this.peers.values(), ...this.pendingOffers.values()]) {
@@ -416,6 +430,7 @@ export class WebTorrentMesh {
       pc,
       channel: null,
       name: "Connecting peer",
+      avatar: null,
       stream: new MediaStream(),
       chatWindowStartedAt: Date.now(),
       chatMessagesInWindow: 0,
@@ -453,6 +468,14 @@ export class WebTorrentMesh {
       if (!data || typeof data["type"] !== "string") return;
       if (data["type"] === "hello") {
         if (typeof data["name"] === "string") entry.name = data["name"].trim().slice(0, 48) || "Guest";
+        const avatar = data["avatar"];
+        if (typeof avatar === "string" && avatar.length <= 180_000 && avatar.startsWith("data:image/")) entry.avatar = avatar;
+        this.publishPeer(entry);
+      } else if (data["type"] === "profile") {
+        const avatar = data["avatar"];
+        if (avatar === null) entry.avatar = null;
+        else if (typeof avatar === "string" && avatar.length <= 180_000 && avatar.startsWith("data:image/")) entry.avatar = avatar;
+        else return;
         this.publishPeer(entry);
       } else if (data["type"] === "chat") {
         const id = data["id"];
@@ -500,6 +523,7 @@ export class WebTorrentMesh {
       this.callbacks.onPeer({
         id: entry.id,
         name: entry.name,
+        avatar: entry.avatar,
         stream: entry.stream.getTracks().length > 0 ? entry.stream : null,
         state: entry.pc.connectionState,
       });
