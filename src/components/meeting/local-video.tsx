@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { getAvatarInitials, getAvatarStyle } from "@/lib/avatar";
 import { Fa } from "./fa";
 
 interface LocalVideoProps {
@@ -56,8 +57,12 @@ export function LocalVideo({
         />
       ) : null}
       {!showVideo ? (
-        <div className="mt-avatar" aria-label="Camera is off">
-          {avatarUrl ? <img src={avatarUrl} alt="" /> : [...label][0]?.toUpperCase() ?? "?"}
+        <div
+          className="mt-avatar"
+          aria-label="Camera is off"
+          style={!avatarUrl ? getAvatarStyle(label) : undefined}
+        >
+          {avatarUrl ? <img src={avatarUrl} alt="" /> : getAvatarInitials(label)}
         </div>
       ) : null}
       <div className="mt-tile-bar">
