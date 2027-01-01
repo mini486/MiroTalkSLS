@@ -48,6 +48,8 @@ interface SettingsDialogProps {
   onSave: (settings: AppSettings) => void;
   media: LocalMediaController;
   roomCode: string;
+  autoFocusSpeaker: boolean;
+  onAutoFocusSpeakerChange: (enabled: boolean) => void;
 }
 
 interface SettingsDraft {
@@ -78,6 +80,8 @@ export function SettingsDialog({
   onSave,
   media,
   roomCode,
+  autoFocusSpeaker,
+  onAutoFocusSpeakerChange,
 }: SettingsDialogProps) {
   const { language, setLanguage, t } = useLanguage();
   const [tab, setTab] = useState<SettingsTab>(initialTab);
@@ -331,7 +335,11 @@ export function SettingsDialog({
               <span><strong className="block text-sm font-medium">{t("Low bandwidth mode")}</strong><small className="mt-1 block text-xs text-muted-foreground">{t("Use 360p at 15 fps when supported.")}</small></span>
               <input type="checkbox" className="h-4 w-4 accent-primary" checked={media.lowBandwidthEnabled} onChange={media.toggleLowBandwidth} />
             </label>
-          </TabsContent>
+                      <label className="flex items-center justify-between gap-4 rounded-xl border bg-background p-4">
+              <span><strong className="block text-sm font-medium">{t("Auto-focus active speaker")}</strong><small className="mt-1 block text-xs text-muted-foreground">{t("Automatically focus the video tile of the person speaking.")}</small></span>
+              <input type="checkbox" className="h-4 w-4 accent-primary" checked={autoFocusSpeaker} onChange={(event) => onAutoFocusSpeakerChange(event.target.checked)} />
+            </label>
+</TabsContent>
 
           <TabsContent value="audio" className="space-y-5 pt-4">
             <div className="rounded-xl border bg-secondary p-4">
