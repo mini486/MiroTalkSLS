@@ -296,6 +296,11 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     if (stroke) setWhiteboardStrokes((current) => [...current, stroke].slice(-30));
   };
 
+  const addWhiteboardText = (text: string, color: string, point: MeshWhiteboardPoint) => {
+    const stroke = meshRef.current?.sendWhiteboardText(text, color, point);
+    if (stroke) setWhiteboardStrokes((current) => [...current, stroke].slice(-30));
+  };
+
   const undoWhiteboard = () => {
     const strokeId = meshRef.current?.undoWhiteboardStroke();
     if (strokeId) setWhiteboardStrokes((current) => current.filter((stroke) => stroke.id !== strokeId));
@@ -547,6 +552,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           onSharedNotesChange={updateSharedNotes}
           whiteboardStrokes={whiteboardStrokes}
           onWhiteboardStroke={addWhiteboardStroke}
+          onWhiteboardText={addWhiteboardText}
           onClearWhiteboard={clearWhiteboard}
           onUndoWhiteboard={undoWhiteboard}
           dmReadCounts={dmReadCounts}
