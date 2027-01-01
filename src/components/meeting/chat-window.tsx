@@ -73,7 +73,7 @@ interface ChatWindowProps {
   whiteboardStrokes: MeshWhiteboardStroke[];
   whiteboardCursors: MeshWhiteboardCursor[];
   onWhiteboardCursor: (x: number, y: number, active: boolean) => void;
-  onWhiteboardStroke: (color: string, points: MeshWhiteboardPoint[], shape: "freehand" | "line" | "rectangle" | "ellipse") => void;
+  onWhiteboardStroke: (color: string, points: MeshWhiteboardPoint[], shape: "freehand" | "line" | "rectangle" | "ellipse", width: number) => void;
   onWhiteboardText: (text: string, color: string, point: MeshWhiteboardPoint) => void;
   onClearWhiteboard: () => void;
   onUndoWhiteboard: () => void;
@@ -265,6 +265,8 @@ export function ChatWindow(props: ChatWindowProps) {
   const [notesDraft, setNotesDraft] = useState(props.sharedNotes);
   const [whiteboardColor, setWhiteboardColor] = useState<string>(WHITEBOARD_COLORS[1] ?? "#6ee7b7");
   const [whiteboardShape, setWhiteboardShape] = useState<"freehand" | "line" | "rectangle" | "ellipse">("freehand");
+  const [whiteboardWidth, setWhiteboardWidth] = useState(5);
+  const [whiteboardGridVisible, setWhiteboardGridVisible] = useState(true);
   const [draftStroke, setDraftStroke] = useState<MeshWhiteboardPoint[] | null>(null);
   const [whiteboardTextMode, setWhiteboardTextMode] = useState(false);
   const [whiteboardTextDraft, setWhiteboardTextDraft] = useState("");
@@ -333,7 +335,7 @@ export function ChatWindow(props: ChatWindowProps) {
   const finishWhiteboardDraw = (event: PointerEvent<SVGSVGElement>) => {
     if (whiteboardTextMode || !draftStroke) return;
     const points = [...draftStroke, getWhiteboardPoint(event)].slice(-120);
-    if (points.length > 1) props.onWhiteboardStroke(whiteboardColor, points, whiteboardShape);
+    if (points.length > 1) props.onWhiteboardStroke(whiteboardColor, points, whiteboardShape, whiteboardWidth);
     setDraftStroke(null);
   };
 
@@ -658,21 +660,30 @@ export function ChatWindow(props: ChatWindowProps) {
               ))}
               <button type="button" className={cn("mt-whiteboard-text-toggle", whiteboardTextMode && "is-active")} onClick={() => setWhiteboardTextMode((value) => !value)} aria-pressed={whiteboardTextMode} title="テキストを配置">T</button>
               {whiteboardTextMode ? <input className="mt-whiteboard-text-input" value={whiteboardTextDraft} maxLength={200} onChange={(event) => setWhiteboardTextDraft(event.target.value)} placeholder="配置する文字..." aria-label="Whiteboard text" /> : null}
+              <span>太さ</span>
+              {[2, 5, 8, 12].map((width) => <button type="button" key={width} className={cn("mt-whiteboard-shape", whiteboardWidth === width && "is-active")} onClick={() => setWhiteboardWidth(width)}>{width}px</button>)}
+              <button type="button" className={cn("mt-whiteboard-shape", whiteboardGridVisible && "is-active")} onClick={() => setWhiteboardGridVisible((value) => !value)} title="グリッド表示切替">グリッド</button>
               <span>ペンの色</span>
               {WHITEBOARD_COLORS.map((color) => (
                 <button type="button" key={color} className={cn("mt-whiteboard-color", whiteboardColor === color && "is-selected")} style={{ background: color }} onClick={() => setWhiteboardColor(color)} aria-label={`Pen color ${color}`} aria-pressed={whiteboardColor === color} />
               ))}
             </div>
             <svg ref={whiteboardRef} className="mt-whiteboard-canvas" viewBox="0 0 1000 600" preserveAspectRatio="none" onPointerDown={startWhiteboardDraw} onPointerMove={moveWhiteboardDraw} onPointerUp={finishWhiteboardDraw} onPointerCancel={() => setDraftStroke(null)} onPointerLeave={() => props.onWhiteboardCursor(0, 0, false)} aria-label="Shared whiteboard drawing area">
+              <defs>
+                <pattern id="mt-whiteboard-grid" width="32" height="32" patternUnits="userSpaceOnUse">
+                  <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#ffffff12" strokeWidth="1" />
+                </pattern>
+              </defs>
               <rect x="0" y="0" width="1000" height="600" fill="#111216" />
+              {whiteboardGridVisible ? <rect x="0" y="0" width="1000" height="600" fill="url(#mt-whiteboard-grid)" /> : null}
               {props.whiteboardStrokes.map((stroke) => {
                 const start = stroke.points[0] ?? { x: 0, y: 0 };
                 const end = stroke.points[stroke.points.length - 1] ?? start;
                 if (stroke.text) return <text key={stroke.id} x={start.x} y={start.y} fill={stroke.color} fontSize="28" fontWeight="600" fontFamily="Arial, sans-serif">{stroke.text}</text>;
-                if (stroke.shape === "line") return <line key={stroke.id} x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke={stroke.color} strokeWidth="5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />;
-                if (stroke.shape === "rectangle") return <rect key={stroke.id} x={Math.min(start.x, end.x)} y={Math.min(start.y, end.y)} width={Math.abs(end.x - start.x)} height={Math.abs(end.y - start.y)} fill="none" stroke={stroke.color} strokeWidth="5" vectorEffect="non-scaling-stroke" />;
+                if (stroke.shape === "line") return <line key={stroke.id} x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke={stroke.color} strokeWidth={stroke.width ?? 5} strokeLinecap="round" vectorEffect="non-scaling-stroke" />;
+                if (stroke.shape === "rectangle") return <rect key={stroke.id} x={Math.min(start.x, end.x)} y={Math.min(start.y, end.y)} width={Math.abs(end.x - start.x)} height={Math.abs(end.y - start.y)} fill="none" stroke={stroke.color} strokeWidth={stroke.width ?? 5} vectorEffect="non-scaling-stroke" />;
                 if (stroke.shape === "ellipse") return <ellipse key={stroke.id} cx={(start.x + end.x) / 2} cy={(start.y + end.y) / 2} rx={Math.abs(end.x - start.x) / 2} ry={Math.abs(end.y - start.y) / 2} fill="none" stroke={stroke.color} strokeWidth="5" vectorEffect="non-scaling-stroke" />;
-                return <polyline key={stroke.id} points={stroke.points.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke={stroke.color} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />;
+                return <polyline key={stroke.id} points={stroke.points.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke={stroke.color} strokeWidth={stroke.width ?? 5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />;
               })}
               {draftStroke ? (() => {
                 const start = draftStroke[0] ?? { x: 0, y: 0 };
