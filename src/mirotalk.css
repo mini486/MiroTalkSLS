@@ -1179,7 +1179,7 @@
   font-weight: 700;
 }
 .mt-ai-header small {
-  color: #b9e36b;
+  color: #a6a6ae;
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: .08em;
@@ -1213,9 +1213,6 @@
   text-align: center;
   color: #c5c8cf;
 }
-.mt-ai-empty svg { color: #b9e36b; }
-.mt-ai-empty strong { color: white; font-size: 17px; }
-.mt-ai-empty p { font-size: 13px; line-height: 1.6; color: #a6a6ae; }
 .mt-ai-message {
   max-width: 94%;
   align-self: flex-start;
@@ -1226,7 +1223,7 @@
 }
 .mt-ai-message.is-user {
   align-self: flex-end;
-  background: #344d2a;
+  background: #3a3a40;
   border-radius: 12px 12px 4px 12px;
 }
 .mt-ai-message span { display: block; margin-bottom: 5px; color: #b9e36b; font-size: 11px; font-weight: 700; }
@@ -1258,8 +1255,8 @@
   font-size: 13px;
 }
 .mt-ai-composer button {
-  background: #b9e36b;
-  color: #151719;
+  background: #315bd6;
+  color: #ffffff;
 }
 .mt-ai-composer button:disabled { opacity: .4; cursor: default; }
 @media (max-width: 640px) {
