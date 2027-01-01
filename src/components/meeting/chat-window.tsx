@@ -21,6 +21,10 @@ export interface ChatMessage {
   body: string;
   sentAt: string;
   isRemote?: boolean;
+  gifUrl?: string;
+  attachmentUrl?: string;
+  attachmentName?: string;
+  attachmentSize?: number;
 }
 
 export type ChatView = "chat" | "people";
@@ -38,6 +42,8 @@ interface ChatWindowProps {
   inviteLabel: string;
   messages: ChatMessage[];
   onSend: (body: string) => void;
+  onSendGif: (url: string, title: string) => void;
+  onSendFile: (file: File) => void;
   onClear: () => void;
   displayName: string;
   profileAvatar?: string | null;
@@ -123,6 +129,12 @@ export function ChatWindow(props: ChatWindowProps) {
   const [geminiActive, setGeminiActive] = useState(false);
   const [filter, setFilter] = useState("");
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [gifOpen, setGifOpen] = useState(false);
+  const [gifQuery, setGifQuery] = useState("");
+  const [gifResults, setGifResults] = useState<Array<{ id: string; title: string; url: string; preview: string }>>([]);
+  const [gifLoading, setGifLoading] = useState(false);
+  const [gifError, setGifError] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [maximized, setMaximized] = useState(false);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
@@ -169,6 +181,28 @@ export function ChatWindow(props: ChatWindowProps) {
     props.onSend(body);
     setDraft("");
     setEmojiOpen(false);
+  };
+
+  const searchGifs = async () => {
+    const query = gifQuery.trim();
+    if (!query) return;
+    const appKey = import.meta.env.VITE_KLIPY_APP_KEY;
+    if (!appKey) { setGifError(t("GIF search is not configured yet.")); return; }
+    setGifLoading(true); setGifError("");
+    try {
+      const params = new URLSearchParams({ page: "1", per_page: "16", q: query, customer_id: "mirotalksls", locale: "ja_JP", content_filter: "high", format_filter: "gif,webp" });
+      const response = await fetch(`https://api.klipy.com/api/v1/${encodeURIComponent(appKey)}/gifs/search?${params}`);
+      if (!response.ok) throw new Error("GIF search failed.");
+      const payload = await response.json() as { data?: { data?: Array<{ id?: string | number; title?: string; file?: { hd?: { gif?: { url?: string }; webp?: { url?: string } }; md?: { gif?: { url?: string }; webp?: { url?: string } }; sm?: { gif?: { url?: string }; webp?: { url?: string } } }> } };
+      const results = (payload.data?.data ?? []).flatMap((item) => {
+        const url = item.file?.hd?.gif?.url ?? item.file?.md?.gif?.url ?? item.file?.sm?.gif?.url;
+        const preview = item.file?.sm?.webp?.url ?? item.file?.md?.webp?.url ?? url;
+        return url && url.startsWith("https://static.klipy.com/") ? [{ id: String(item.id ?? url), title: item.title ?? query, url, preview: preview?.startsWith("https://static.klipy.com/") ? preview : url }] : [];
+      });
+      setGifResults(results);
+      if (results.length === 0) setGifError(t("No GIFs found."));
+    } catch (error) { setGifError(error instanceof Error ? error.message : t("GIF search failed.")); }
+    finally { setGifLoading(false); }
   };
 
   const save = () => {
@@ -411,13 +445,26 @@ export function ChatWindow(props: ChatWindowProps) {
                     <strong>{message.author}</strong>
                     <time>{message.sentAt}</time>
                   </div>
-                  <p>{message.body}</p>
+                  {message.gifUrl ? <img className="mt-chat-gif" src={message.gifUrl} alt={message.body || "GIF"} loading="lazy" /> : null}
+                  {message.attachmentUrl ? <a className="mt-chat-file" href={message.attachmentUrl} download={message.attachmentName || "shared-file"}><Fa icon="file-arrow-down" /> <span>{message.attachmentName}</span><small>{message.attachmentSize ? `${(message.attachmentSize / 1024).toFixed(1)} KB` : ""}</small></a> : null}
+                  {!message.gifUrl && !message.attachmentUrl && message.body ? <p>{message.body}</p> : null}
                 </div>
               </article>
             ))
           )}
         </div>
 
+        {gifOpen ? (
+          <div className="mt-gif-picker">
+            <form onSubmit={(event) => { event.preventDefault(); void searchGifs(); }}>
+              <input value={gifQuery} onChange={(event) => setGifQuery(event.target.value)} placeholder={t("Search GIFs...")} aria-label={t("Search GIFs...")} />
+              <button type="submit" disabled={gifLoading || !gifQuery.trim()}>{gifLoading ? t("Searching...") : t("Search")}</button>
+            </form>
+            {gifError ? <p className="mt-gif-error">{gifError}</p> : null}
+            <div className="mt-gif-results">{gifResults.map((gif) => <button type="button" key={gif.id} onClick={() => { props.onSendGif(gif.url, gif.title); setGifOpen(false); }}><img src={gif.preview} alt={gif.title} loading="lazy" /></button>)}</div>
+            <small>Powered by KLIPY</small>
+          </div>
+        ) : null}
         {emojiOpen ? (
           <div className="mt-emojis">
             {EMOJIS.map((emoji) => (
@@ -432,6 +479,7 @@ export function ChatWindow(props: ChatWindowProps) {
           </div>
         ) : null}
         <div className="mt-composer">
+          <input ref={fileInputRef} type="file" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) props.onSendFile(file); event.target.value = ""; }} />
           <textarea
             rows={1}
             value={draft}
@@ -446,6 +494,8 @@ export function ChatWindow(props: ChatWindowProps) {
               }
             }}
           />
+          <button type="button" className="mt-attach-button" onClick={() => setGifOpen((value) => !value)} aria-label={t("GIF")} aria-expanded={gifOpen}><span>GIF</span></button>
+          <button type="button" className="mt-attach-button" onClick={() => fileInputRef.current?.click()} aria-label={t("Share file")} title={t("Share file")}><Fa icon="paperclip" /></button>
           <button
             type="button"
             onClick={() => setEmojiOpen((value) => !value)}
