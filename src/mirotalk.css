@@ -1246,3 +1246,10 @@
 }
 
 .mt-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+
+.mt-profile-picker { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 6px 0; }
+.mt-profile-preview { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; background: #376df9; color: white; font-weight: 700; }
+.mt-profile-preview img { width: 100%; height: 100%; object-fit: cover; }
+.mt-profile-upload, .mt-profile-remove { display: inline-flex; align-items: center; gap: 7px; padding: 9px 12px; border: 1px solid #ffffff25; border-radius: 10px; color: #e7e7eb; font-size: 12px; cursor: pointer; }
+.mt-profile-upload input { display: none; }
+.mt-profile-upload:hover, .mt-profile-remove:hover { background: #ffffff12; }
