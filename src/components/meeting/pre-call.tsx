@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { LocalMediaController } from "@/hooks/use-local-media";
 import { cn } from "@/lib/utils";
+import { getAvatarInitials, getAvatarStyle } from "@/lib/avatar";
 import { useLanguage } from "@/lib/language";
 import { DeviceSelect } from "./device-select";
 import { Fa } from "./fa";
@@ -143,8 +144,11 @@ export function PreCall({
           </div>
         </div>
         <div className="mt-profile-picker">
-          <span className="mt-profile-preview">
-            {profileAvatar ? <img src={profileAvatar} alt="Profile preview" /> : (displayName.trim() || "G").charAt(0).toUpperCase()}
+          <span
+            className="mt-profile-preview"
+            style={!profileAvatar ? getAvatarStyle(displayName || "G") : undefined}
+          >
+            {profileAvatar ? <img src={profileAvatar} alt="Profile preview" /> : getAvatarInitials(displayName || "G")}
           </span>
           <label className="mt-profile-upload">
             <Fa icon="image" /> {profileAvatar ? "Change profile photo" : "Set profile photo"}
