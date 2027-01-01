@@ -11,7 +11,7 @@ import { createDefaultSettings, type AppSettings } from "@/lib/settings";
 import { normalizeRoomCode } from "@/lib/room-code";
 import { WebTorrentMesh, type MeshFileMessage, type MeshPeer, type MeshReaction } from "@/lib/signaling/webtorrent-mesh";
 import { cn } from "@/lib/utils";
-import { ChatWindow, readWidth, type ChatMessage, type ChatReaction, type ChatView } from "./chat-window";
+import { ChatWindow, readWidth, type ChatMessage, type ChatView } from "./chat-window";
 import { currentDeviceId, deviceList } from "./device-select";
 import { Fa } from "./fa";
 import { PreCall } from "./pre-call";
@@ -135,6 +135,14 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         onPeerLeft: (peerId) => setPeers((current) => current.filter((peer) => peer.id !== peerId)),
         onMessage: (message) => {
           setMessages((current) => [...current, { ...message, isRemote: true }]);
+        },
+        onReaction: (reaction: MeshReaction) => {
+          setMessages((current) => current.map((message) => {
+            if (message.id !== reaction.messageId) return message;
+            const reactions = (message.reactions ?? []).filter((item) => item.peerId !== reaction.peerId);
+            if (reaction.emoji) reactions.push({ emoji: reaction.emoji, peerId: reaction.peerId, author: reaction.author });
+            return { ...message, reactions };
+          }));
         },
         onFile: (file: MeshFileMessage) => {
           const blob = new Blob([new Uint8Array(file.data).buffer], { type: file.type || "application/octet-stream" });
@@ -367,6 +375,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           inviteLabel={inviteLabel}
           messages={messages}
           onSend={sendMessage}
+          onReact={reactToMessage}
           onSendGif={sendGif}
           onSendFile={sendFile}
           onClear={() => {
