@@ -131,7 +131,7 @@ function Resizer({ label, width, min, max, direction, onChange, className }: Res
 }
 
 function renderInlineMarkdown(value: string): ReactNode[] {
-  return value.split(/(\*\*[^*\\n]+\*\*|~~[^~\\n]+~~|`[^`\\n]+`|\*[^*\\n]+\*)/g).map((part, index) => {
+  return value.split(/(\*\*[^*\n]+\*\*|~~[^~\n]+~~|`[^`\n]+`|\*[^*\n]+\*)/g).map((part, index) => {
     if (part.startsWith("**") && part.endsWith("**")) return <strong key={index}>{part.slice(2, -2)}</strong>;
     if (part.startsWith("~~") && part.endsWith("~~")) return <s key={index}>{part.slice(2, -2)}</s>;
     if (part.startsWith("`") && part.endsWith("`")) return <code key={index}>{part.slice(1, -1)}</code>;
@@ -141,9 +141,9 @@ function renderInlineMarkdown(value: string): ReactNode[] {
 }
 
 function renderMarkdown(value: string): ReactNode[] {
-  return value.split(/```([\\s\\S]*?)```/g).map((part, index) =>
+  return value.split(/```([\s\S]*?)```/g).map((part, index) =>
     index % 2 === 1
-      ? <pre key={index}><code>{part.replace(/^\\n|\\n$/g, "")}</code></pre>
+      ? <pre key={index}><code>{part.replace(/^\n|\n$/g, "")}</code></pre>
       : <p key={index}>{renderInlineMarkdown(part)}</p>,
   );
 }
