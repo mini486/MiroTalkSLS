@@ -38,7 +38,7 @@ import { hasTurnServer, parseIceServers, stringifyIceServers } from "@/lib/webrt
 import type { LocalMediaController } from "@/hooks/use-local-media";
 import { useLanguage } from "@/lib/language";
 
-export type SettingsTab = "language" | "signaling" | "webrtc" | "diagnostics";
+export type SettingsTab = "language" | "signaling" | "webrtc" | "diagnostics" | "audio";
 
 interface SettingsDialogProps {
   open: boolean;
@@ -173,10 +173,11 @@ export function SettingsDialog({
         </DialogHeader>
 
         <Tabs value={tab} onValueChange={(value) => setTab(value as SettingsTab)} className="mt-2">
-          <TabsList className="grid h-11 w-full grid-cols-4 bg-secondary">
+          <TabsList className="grid h-11 w-full grid-cols-5 bg-secondary">
             <TabsTrigger value="language" className="data-[state=active]:bg-background">{t("Language")}</TabsTrigger>
             <TabsTrigger value="signaling" className="data-[state=active]:bg-background">{t("Signaling")}</TabsTrigger>
             <TabsTrigger value="webrtc" className="data-[state=active]:bg-background">{t("WebRTC")}</TabsTrigger>
+            <TabsTrigger value="audio" className="data-[state=active]:bg-background">{t("Audio")}</TabsTrigger>
             <TabsTrigger value="diagnostics" className="data-[state=active]:bg-background">{t("Diagnostics")}</TabsTrigger>
           </TabsList>
 
@@ -318,6 +319,25 @@ export function SettingsDialog({
                 </SelectContent>
               </Select>
             </div>
+          </TabsContent>
+
+          <TabsContent value="audio" className="space-y-5 pt-4">
+            <div className="rounded-xl border bg-secondary p-4">
+              <p className="text-sm font-medium">{t("Microphone audio processing")}</p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">{t("Toggle browser-native audio processing. Unsupported browsers may ignore these settings.")}</p>
+            </div>
+            <label className="flex items-center justify-between gap-4 rounded-xl border bg-background p-4">
+              <span><strong className="block text-sm font-medium">{t("Noise suppression")}</strong><small className="mt-1 block text-xs text-muted-foreground">{t("Reduce background noise.")}</small></span>
+              <input type="checkbox" className="h-4 w-4 accent-primary" checked={media.noiseSuppressionEnabled} onChange={media.toggleNoiseSuppression} />
+            </label>
+            <label className="flex items-center justify-between gap-4 rounded-xl border bg-background p-4">
+              <span><strong className="block text-sm font-medium">{t("Echo cancellation")}</strong><small className="mt-1 block text-xs text-muted-foreground">{t("Reduce audio feedback from speakers.")}</small></span>
+              <input type="checkbox" className="h-4 w-4 accent-primary" checked={media.echoCancellationEnabled} onChange={media.toggleEchoCancellation} />
+            </label>
+            <label className="flex items-center justify-between gap-4 rounded-xl border bg-background p-4">
+              <span><strong className="block text-sm font-medium">{t("Automatic gain control")}</strong><small className="mt-1 block text-xs text-muted-foreground">{t("Automatically adjust microphone input level.")}</small></span>
+              <input type="checkbox" className="h-4 w-4 accent-primary" checked={media.autoGainControlEnabled} onChange={media.toggleAutoGainControl} />
+            </label>
           </TabsContent>
 
           <TabsContent value="diagnostics" className="space-y-4 pt-4">
