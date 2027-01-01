@@ -2069,3 +2069,7 @@
 .mt-m-reactions { display: flex; gap: 4px; }
 .mt-m-reactions button { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid #8884; }
 .mt-m-reactions button.is-on { background: #3b82f633; border-color: #3b82f6; }
+
+.mt-board-menu .mt-m-emojis [role="menuitem"] svg { width: 17px; height: 17px; color: #fff; }
+.mt-m-reactions button { display: inline-flex; align-items: center; gap: 3px; }
+.mt-m-reactions svg { width: 13px; height: 13px; }
