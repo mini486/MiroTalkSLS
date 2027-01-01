@@ -1,0 +1,134 @@
+/* Meeting-stage refinements: clearer tiles, pin focus, and safe mobile spacing. */
+@layer components {
+  .mt-stage {
+    inset: max(56px, env(safe-area-inset-top) + 44px) 16px
+      calc(104px + env(safe-area-inset-bottom));
+    transition: right 180ms ease, inset 180ms ease;
+  }
+
+  .mt-room.has-dock .mt-stage {
+    right: calc(var(--dock-w) + 16px);
+  }
+
+  .mt-grid {
+    gap: 10px;
+    padding: 2px;
+    isolation: isolate;
+  }
+
+  .mt-tile {
+    border: 1px solid rgb(255 255 255 / 10%);
+    border-radius: 14px;
+    background: #090a0c;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+  }
+
+  .mt-tile:focus-within {
+    outline: 2px solid #a1a1aa;
+    outline-offset: 2px;
+  }
+
+  .mt-tile.is-pinned {
+    border: 2px solid #8aa9ff;
+    box-shadow: 0 0 0 3px rgb(138 169 255 / 16%), 0 12px 32px rgb(0 0 0 / 38%);
+  }
+
+  .mt-tile video {
+    background: #090a0c;
+  }
+
+  .mt-tile-bar {
+    z-index: 2;
+    border: 1px solid rgb(255 255 255 / 12%);
+  }
+
+  .mt-tile-bar button {
+    color: #fff;
+    background: rgb(20 22 26 / 72%);
+  }
+
+  .mt-tile-bar button[aria-pressed="true"] {
+    color: #c7d2fe;
+    background: rgb(49 91 214 / 72%);
+  }
+
+  .mt-name {
+    z-index: 1;
+    max-width: calc(100% - 20px);
+    padding: 5px 9px;
+    border: 1px solid rgb(255 255 255 / 10%);
+    background: rgb(12 13 16 / 78%);
+    backdrop-filter: blur(8px);
+  }
+
+  .mt-badge {
+    z-index: 1;
+    border: 1px solid rgb(255 255 255 / 12%);
+  }
+
+  .mt-grid.has-pin {
+    gap: 8px;
+  }
+
+  .mt-grid.has-pin .mt-tile.is-pinned {
+    border-radius: 14px;
+  }
+
+  @media (max-width: 760px) {
+    .mt-stage {
+      inset: max(54px, env(safe-area-inset-top) + 42px) 8px
+        calc(88px + env(safe-area-inset-bottom));
+    }
+
+    .mt-room.has-dock .mt-stage {
+      right: 8px;
+    }
+
+    .mt-grid {
+      gap: 6px;
+      padding: 1px;
+    }
+
+    .mt-tile {
+      border-radius: 10px;
+    }
+
+    .mt-tile-bar {
+      top: 5px;
+      right: 5px;
+      gap: 3px;
+      padding: 3px;
+      opacity: 1;
+    }
+
+    .mt-tile-bar button {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      font-size: 12px;
+    }
+
+    .mt-name {
+      left: 6px;
+      bottom: 6px;
+      font-size: 11px;
+    }
+
+    .mt-grid.has-pin {
+      grid-template-columns: minmax(0, 1fr) minmax(76px, 24%);
+      grid-auto-rows: minmax(64px, 108px);
+    }
+
+    .mt-grid.has-pin .mt-tile.is-pinned {
+      width: calc(100% - min(24%, 240px) - 8px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mt-stage,
+    .mt-tile {
+      transition: none;
+    }
+  }
+}
