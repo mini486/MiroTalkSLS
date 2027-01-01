@@ -113,7 +113,7 @@ function safeJson(value: unknown): Record<string, unknown> | null {
  */
 export class WebTorrentMesh {
   private readonly roomCode: string;
-  private readonly displayName: string;
+  private readonly displayName: string;\n  private profileAvatar: string | null;
   private localStream: MediaStream | null;
   private readonly rtcConfig: WebRtcConfig;
   private readonly callbacks: WebTorrentMeshCallbacks;
@@ -136,7 +136,7 @@ export class WebTorrentMesh {
     callbacks: WebTorrentMeshCallbacks;
   }) {
     this.roomCode = options.roomCode;
-    this.displayName = options.displayName.trim().slice(0, 48) || "Guest";
+    this.displayName = options.displayName.trim().slice(0, 48) || "Guest";\n    this.profileAvatar = options.profileAvatar ?? null;
     this.localStream = options.localStream;
     this.rtcConfig = options.rtcConfig;
     this.callbacks = options.callbacks;
@@ -154,7 +154,7 @@ export class WebTorrentMesh {
     }, TRACKER_ANNOUNCE_INTERVAL);
   }
 
-  /** Swap outgoing tracks (screen share, device change) without renegotiating. */
+  setProfileAvatar(avatar: string | null): void {\n    this.profileAvatar = avatar;\n    const message = JSON.stringify({ type: "profile", avatar });\n    for (const peer of this.peers.values()) {\n      if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(message);\n    }\n  }\n\n  /** Swap outgoing tracks (screen share, device change) without renegotiating. */
   setLocalStream(stream: MediaStream | null): void {
     this.localStream = stream;
     for (const peer of [...this.peers.values(), ...this.pendingOffers.values()]) {
@@ -444,7 +444,7 @@ export class WebTorrentMesh {
 
   private bindDataChannel(entry: PeerEntry, channel: RTCDataChannel): void {
     channel.onopen = () => {
-      channel.send(JSON.stringify({ type: "hello", peerId: toHex(this.peerId), name: this.displayName }));
+      channel.send(JSON.stringify({ type: "hello", peerId: toHex(this.peerId), name: this.displayName, avatar: this.profileAvatar }));
       this.publishPeer(entry);
       this.callbacks.onStatus("Peer-to-peer data channel connected.");
     };
