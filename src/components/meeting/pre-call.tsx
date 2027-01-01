@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { LocalMediaController } from "@/hooks/use-local-media";
 import { cn } from "@/lib/utils";
 import { getAvatarInitials, getAvatarStyle } from "@/lib/avatar";
