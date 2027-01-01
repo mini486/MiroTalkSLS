@@ -74,6 +74,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   const [peers, setPeers] = useState<MeshPeer[]>([]);
   const [signalingStatus, setSignalingStatus] = useState("Not connected");
   const [copied, setCopied] = useState(false);
+  const [handRaised, setHandRaised] = useState(false);
   const meshRef = useRef<WebTorrentMesh | null>(null);
 
   const streamRef = useRef(media.stream);
@@ -95,6 +96,10 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
       media.isScreenSharing,
     );
   }, [media.stream, media.audioEnabled, media.videoEnabled, media.isScreenSharing]);
+
+  useEffect(() => {
+    meshRef.current?.setHandRaised(handRaised);
+  }, [handRaised]);
 
   useEffect(() => {
     if (profileAvatar) globalThis.localStorage?.setItem("mt_profile_avatar", profileAvatar);
@@ -172,6 +177,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
       Boolean(streamRef.current) && media.videoEnabled,
       media.isScreenSharing,
     );
+    mesh.setHandRaised(handRaised);
     meshRef.current = mesh;
     void mesh.connect(settings.signaling.endpoints.webtorrent).catch((error: unknown) => {
       setSignalingStatus(
@@ -334,7 +340,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
       </button>
 
       <main className="mt-stage">
-        <VideoGrid media={media} displayName={displayName} profileAvatar={profileAvatar} peers={peers} />
+        <VideoGrid media={media} displayName={displayName} profileAvatar={profileAvatar} peers={peers} handRaised={handRaised} />
       </main>
 
       <nav className="mt-bar" aria-label={t("Meeting controls")}>
@@ -372,6 +378,16 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           aria-pressed={media.isScreenSharing}
         >
           <Fa icon="desktop" />
+        </button>
+        <button
+          type="button"
+          className={cn(handRaised && "is-on")}
+          onClick={() => setHandRaised((value) => !value)}
+          aria-label={handRaised ? "Lower hand" : "Raise hand"}
+          aria-pressed={handRaised}
+          title={handRaised ? "手を下げる" : "挙手する"}
+        >
+          <Fa icon="hand" />
         </button>
         <button
           type="button"
@@ -435,6 +451,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           }}
           displayName={displayName}
           profileAvatar={profileAvatar}
+          handRaised={handRaised}
           media={media}
           peers={peers}
         />
