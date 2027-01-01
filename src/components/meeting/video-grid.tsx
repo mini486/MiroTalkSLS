@@ -78,7 +78,7 @@ export function VideoGrid({ media, displayName, profileAvatar = null, peers }: V
           key={peer.id}
           stream={peer.stream}
           label={peer.name}
-          avatarUrl={peer.avatar}
+          avatarUrl={peer.avatar ?? null}
           muted={false}
           pinned={active === peer.id}
           onTogglePin={togglePin(peer.id)}
