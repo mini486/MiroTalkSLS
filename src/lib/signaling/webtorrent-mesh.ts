@@ -251,6 +251,7 @@ export class WebTorrentMesh {
       for (let index = 0; index < totalChunks && channel.readyState === "open"; index += 1) {
         const chunk = bytes.subarray(index * FILE_CHUNK_BYTES, Math.min((index + 1) * FILE_CHUNK_BYTES, bytes.length));
         await send({ type: "file-chunk", id, index, data: bytesToBase64(chunk) });
+        onProgress?.(Math.round(((peerIndex + (index + 1) / totalChunks) / targets.length) * 100));
       }
       await send({ type: "file-end", id });
     }
