@@ -259,7 +259,7 @@ export function ChatWindow(props: ChatWindowProps) {
   const [pollQuestion, setPollQuestion] = useState("");
   const [pollOptions, setPollOptions] = useState(["", ""]);
   const [notesDraft, setNotesDraft] = useState(props.sharedNotes);
-  const [whiteboardColor, setWhiteboardColor] = useState(WHITEBOARD_COLORS[1]);
+  const [whiteboardColor, setWhiteboardColor] = useState<string>(WHITEBOARD_COLORS[1] ?? "#6ee7b7");
   const [draftStroke, setDraftStroke] = useState<MeshWhiteboardPoint[] | null>(null);
   const [activeDmPeerId, setActiveDmPeerId] = useState<string | null>(null);
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
