@@ -11,6 +11,7 @@ export interface MeshPeer {
   audioEnabled?: boolean;
   videoEnabled?: boolean;
   screenSharing?: boolean;
+  handRaised?: boolean;
 }
 
 export interface MeshChatMessage {
@@ -78,6 +79,7 @@ interface PeerEntry {
   audioEnabled: boolean;
   videoEnabled: boolean;
   screenSharing: boolean;
+  handRaised: boolean;
   announcedOfferId?: string;
   answeredRemoteOffer?: boolean;
   chatWindowStartedAt: number;
@@ -192,6 +194,7 @@ export class WebTorrentMesh {
   private localAudioEnabled = false;
   private localVideoEnabled = false;
   private localScreenSharing = false;
+  private localHandRaised = false;
   private readonly rtcConfig: WebRtcConfig;
   private readonly callbacks: WebTorrentMeshCallbacks;
   private readonly peerId = randomBytes(20);
@@ -233,6 +236,14 @@ export class WebTorrentMesh {
     this.announceTimer = setInterval(() => {
       void this.announceToConnectedTrackers();
     }, TRACKER_ANNOUNCE_INTERVAL);
+  }
+
+  setHandRaised(raised: boolean): void {
+    this.localHandRaised = raised;
+    const message = JSON.stringify({ type: "hand-status", handRaised: raised });
+    for (const peer of this.peers.values()) {
+      if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(message);
+    }
   }
 
   setMediaStatus(audioEnabled: boolean, videoEnabled: boolean, screenSharing: boolean): void {
@@ -598,6 +609,7 @@ export class WebTorrentMesh {
       audioEnabled: false,
       videoEnabled: false,
       screenSharing: false,
+      handRaised: false,
       chatWindowStartedAt: Date.now(),
       chatMessagesInWindow: 0,
       seenMessageIds: new Set<string>(),
@@ -627,7 +639,7 @@ export class WebTorrentMesh {
 
   private bindDataChannel(entry: PeerEntry, channel: RTCDataChannel): void {
     channel.onopen = () => {
-      channel.send(JSON.stringify({ type: "hello", peerId: toHex(this.peerId), name: this.displayName, avatar: this.profileAvatar, audioEnabled: this.localAudioEnabled, videoEnabled: this.localVideoEnabled, screenSharing: this.localScreenSharing }));
+      channel.send(JSON.stringify({ type: "hello", peerId: toHex(this.peerId), name: this.displayName, avatar: this.profileAvatar, audioEnabled: this.localAudioEnabled, videoEnabled: this.localVideoEnabled, screenSharing: this.localScreenSharing, handRaised: this.localHandRaised }));
       this.publishPeer(entry);
       this.callbacks.onStatus("Peer-to-peer data channel connected.");
     };
@@ -671,6 +683,11 @@ export class WebTorrentMesh {
         if (typeof data["audioEnabled"] === "boolean") entry.audioEnabled = data["audioEnabled"];
         if (typeof data["videoEnabled"] === "boolean") entry.videoEnabled = data["videoEnabled"];
         if (typeof data["screenSharing"] === "boolean") entry.screenSharing = data["screenSharing"];
+        if (typeof data["handRaised"] === "boolean") entry.handRaised = data["handRaised"];
+        this.publishPeer(entry);
+      } else if (data["type"] === "hand-status") {
+        if (typeof data["handRaised"] !== "boolean") return;
+        entry.handRaised = data["handRaised"];
         this.publishPeer(entry);
       } else if (data["type"] === "media-status") {
         if (typeof data["audioEnabled"] !== "boolean" || typeof data["videoEnabled"] !== "boolean" || typeof data["screenSharing"] !== "boolean") return;
@@ -777,6 +794,7 @@ export class WebTorrentMesh {
         audioEnabled: entry.audioEnabled,
         videoEnabled: entry.videoEnabled,
         screenSharing: entry.screenSharing,
+        handRaised: entry.handRaised,
       });
     };
     void entry.pc.getStats().then((stats) => {

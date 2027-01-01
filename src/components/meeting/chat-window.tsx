@@ -58,6 +58,7 @@ interface ChatWindowProps {
   onClear: () => void;
   displayName: string;
   profileAvatar?: string | null;
+  handRaised: boolean;
   media: LocalMediaController;
   peers: MeshPeer[];
 }
@@ -335,6 +336,7 @@ export function ChatWindow(props: ChatWindowProps) {
       cam: Boolean(media.stream) && (media.videoEnabled || media.isScreenSharing),
       local: true,
       screenSharing: media.isScreenSharing,
+      handRaised: props.handRaised,
       quality: undefined,
       rttMs: undefined,
     },
@@ -346,6 +348,7 @@ export function ChatWindow(props: ChatWindowProps) {
       cam: Boolean(peer.videoEnabled || peer.screenSharing),
       local: false,
       screenSharing: peer.screenSharing ?? false,
+      handRaised: peer.handRaised ?? false,
       quality: peer.quality,
       rttMs: peer.rttMs,
     })),
@@ -438,7 +441,7 @@ export function ChatWindow(props: ChatWindowProps) {
               >
                 {person.avatar ? <img src={person.avatar} alt="" /> : getAvatarInitials(person.name)}
               </span>
-              <span className="mt-person-name">{person.name}</span>
+              <span className="mt-person-name">{person.name}{person.handRaised ? <span className="mt-hand-raised-inline" title="Raised hand"> ✋</span> : null}</span>
               <>
             <Fa icon={person.mic ? "microphone" : "microphone-slash"} className={cn(!person.mic && "is-off")} />
             <Fa icon={person.cam ? "video" : "video-slash"} className={cn(!person.cam && "is-off")} />

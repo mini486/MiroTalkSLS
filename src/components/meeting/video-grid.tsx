@@ -8,6 +8,7 @@ interface VideoGridProps {
   displayName: string;
   profileAvatar?: string | null;
   peers: MeshPeer[];
+  handRaised: boolean;
 }
 
 const GAP = 8;
@@ -26,7 +27,7 @@ export function fitTiles(width: number, height: number, count: number) {
   return Math.max(0, Math.floor(best) - 1);
 }
 
-export function VideoGrid({ media, displayName, profileAvatar = null, peers }: VideoGridProps) {
+export function VideoGrid({ media, displayName, profileAvatar = null, peers, handRaised }: VideoGridProps) {
   const connected = peers.filter((peer) => peer.state === "connected");
   const count = connected.length + 1;
   const ref = useRef<HTMLDivElement>(null);
@@ -133,6 +134,7 @@ export function VideoGrid({ media, displayName, profileAvatar = null, peers }: V
         cameraOff={!media.videoEnabled && !media.isScreenSharing}
         micOff={!media.stream || !media.audioEnabled}
         activeSpeaker={activeSpeaker === "local"}
+        handRaised={handRaised}
         pinned={active === "local"}
         onTogglePin={togglePin("local")}
       />
@@ -144,6 +146,7 @@ export function VideoGrid({ media, displayName, profileAvatar = null, peers }: V
           avatarUrl={peer.avatar ?? null}
           muted={false}
           activeSpeaker={activeSpeaker === peer.id}
+          handRaised={peer.handRaised ?? false}
           {...(peer.quality ? { connectionQuality: peer.quality } : {})}
           {...(peer.rttMs !== undefined ? { rttMs: peer.rttMs } : {})}
           pinned={active === peer.id}
