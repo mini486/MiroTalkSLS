@@ -29,6 +29,7 @@ export interface ChatMessage {
   attachmentName?: string;
   attachmentSize?: number;
   reactions?: ChatReaction[];
+  replyTo?: { author: string; body: string };
 }
 
 export type ChatView = "chat" | "people";
@@ -45,7 +46,7 @@ interface ChatWindowProps {
   onGeminiClick: () => void;
   inviteLabel: string;
   messages: ChatMessage[];
-  onSend: (body: string) => void;
+  onSend: (body: string, replyTo?: { author: string; body: string }) => void;
   onReact: (messageId: string, emoji: string) => void;
   onSendGif: (url: string, title: string) => void;
   onSendFile: (file: File) => void;
@@ -231,6 +232,7 @@ export function ChatWindow(props: ChatWindowProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [replyingTo, setReplyingTo] = useState<{ author: string; body: string } | null>(null);
   const [maximized, setMaximized] = useState(false);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(() => readWidth("mt_sidebar_width", 300));
@@ -277,8 +279,9 @@ export function ChatWindow(props: ChatWindowProps) {
   const send = () => {
     const body = draft.trim();
     if (!body) return;
-    props.onSend(body);
+    props.onSend(body, replyingTo ?? undefined);
     setDraft("");
+    setReplyingTo(null);
     setEmojiOpen(false);
   };
 
@@ -571,7 +574,11 @@ export function ChatWindow(props: ChatWindowProps) {
                   <div className="mt-msg-info">
                     <strong>{message.author}</strong>
                     <time>{message.sentAt}</time>
+                    <button type="button" className="mt-reply-button" onClick={() => setReplyingTo({ author: message.author, body: message.body || message.attachmentName || "メディア" })} aria-label={`Reply to ${message.author}`} title="返信">
+                      <Fa icon="reply" />
+                    </button>
                   </div>
+                  {message.replyTo ? <blockquote className="mt-chat-reply-reference"><strong>{message.replyTo.author}</strong><span>{message.replyTo.body}</span></blockquote> : null}
                   {message.gifUrl ? <img className="mt-chat-gif" src={message.gifUrl} alt={message.body || "GIF"} loading="lazy" /> : null}
                   {message.attachmentUrl ? <a className="mt-chat-file" href={message.attachmentUrl} download={message.attachmentName || "shared-file"}><Fa icon="file-arrow-down" /> <span>{message.attachmentName}</span><small>{message.attachmentSize ? `${(message.attachmentSize / 1024).toFixed(1)} KB` : ""}</small></a> : null}
                   {!message.gifUrl && !message.attachmentUrl && message.body ? <MessageContent body={message.body} /> : null}
@@ -614,6 +621,12 @@ export function ChatWindow(props: ChatWindowProps) {
                 {emoji}
               </button>
             ))}
+          </div>
+        ) : null}
+        {replyingTo ? (
+          <div className="mt-chat-replying">
+            <div><strong>{replyingTo.author} に返信</strong><span>{replyingTo.body}</span></div>
+            <button type="button" onClick={() => setReplyingTo(null)} aria-label="Cancel reply"><Fa icon="xmark" /></button>
           </div>
         ) : null}
         {props.fileTransferProgress !== undefined && props.fileTransferProgress !== null ? (
