@@ -72,6 +72,7 @@ interface ChatWindowProps {
   onSharedNotesChange: (content: string) => void;
   whiteboardStrokes: MeshWhiteboardStroke[];
   onWhiteboardStroke: (color: string, points: MeshWhiteboardPoint[]) => void;
+  onWhiteboardText: (text: string, color: string, point: MeshWhiteboardPoint) => void;
   onClearWhiteboard: () => void;
   onUndoWhiteboard: () => void;
   dmReadCounts: Record<string, number>;
@@ -262,6 +263,8 @@ export function ChatWindow(props: ChatWindowProps) {
   const [notesDraft, setNotesDraft] = useState(props.sharedNotes);
   const [whiteboardColor, setWhiteboardColor] = useState<string>(WHITEBOARD_COLORS[1] ?? "#6ee7b7");
   const [draftStroke, setDraftStroke] = useState<MeshWhiteboardPoint[] | null>(null);
+  const [whiteboardTextMode, setWhiteboardTextMode] = useState(false);
+  const [whiteboardTextDraft, setWhiteboardTextDraft] = useState("");
   const [activeDmPeerId, setActiveDmPeerId] = useState<string | null>(null);
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
@@ -302,18 +305,23 @@ export function ChatWindow(props: ChatWindowProps) {
   };
 
   const startWhiteboardDraw = (event: PointerEvent<SVGSVGElement>) => {
+    const point = getWhiteboardPoint(event);
+    if (whiteboardTextMode) {
+      if (whiteboardTextDraft.trim()) props.onWhiteboardText(whiteboardTextDraft, whiteboardColor, point);
+      return;
+    }
     event.currentTarget.setPointerCapture(event.pointerId);
-    setDraftStroke([getWhiteboardPoint(event)]);
+    setDraftStroke([point]);
   };
 
   const moveWhiteboardDraw = (event: PointerEvent<SVGSVGElement>) => {
-    if (!draftStroke) return;
+    if (whiteboardTextMode || !draftStroke) return;
     const point = getWhiteboardPoint(event);
     setDraftStroke((current) => current ? [...current, point].slice(-120) : null);
   };
 
   const finishWhiteboardDraw = (event: PointerEvent<SVGSVGElement>) => {
-    if (!draftStroke) return;
+    if (whiteboardTextMode || !draftStroke) return;
     const points = [...draftStroke, getWhiteboardPoint(event)].slice(-120);
     if (points.length > 1) props.onWhiteboardStroke(whiteboardColor, points);
     setDraftStroke(null);
@@ -630,6 +638,8 @@ export function ChatWindow(props: ChatWindowProps) {
               </div>
             </header>
             <div className="mt-whiteboard-tools">
+              <button type="button" className={cn("mt-whiteboard-text-toggle", whiteboardTextMode && "is-active")} onClick={() => setWhiteboardTextMode((value) => !value)} aria-pressed={whiteboardTextMode} title="テキストを配置">T</button>
+              {whiteboardTextMode ? <input className="mt-whiteboard-text-input" value={whiteboardTextDraft} maxLength={200} onChange={(event) => setWhiteboardTextDraft(event.target.value)} placeholder="配置する文字..." aria-label="Whiteboard text" /> : null}
               <span>ペンの色</span>
               {WHITEBOARD_COLORS.map((color) => (
                 <button type="button" key={color} className={cn("mt-whiteboard-color", whiteboardColor === color && "is-selected")} style={{ background: color }} onClick={() => setWhiteboardColor(color)} aria-label={`Pen color ${color}`} aria-pressed={whiteboardColor === color} />
@@ -637,7 +647,9 @@ export function ChatWindow(props: ChatWindowProps) {
             </div>
             <svg ref={whiteboardRef} className="mt-whiteboard-canvas" viewBox="0 0 1000 600" preserveAspectRatio="none" onPointerDown={startWhiteboardDraw} onPointerMove={moveWhiteboardDraw} onPointerUp={finishWhiteboardDraw} onPointerCancel={() => setDraftStroke(null)} aria-label="Shared whiteboard drawing area">
               <rect x="0" y="0" width="1000" height="600" fill="#111216" />
-              {props.whiteboardStrokes.map((stroke) => (
+              {props.whiteboardStrokes.map((stroke) => stroke.text ? (
+                <text key={stroke.id} x={stroke.points[0]?.x ?? 0} y={stroke.points[0]?.y ?? 0} fill={stroke.color} fontSize="28" fontWeight="600" fontFamily="Arial, sans-serif">{stroke.text}</text>
+              ) : (
                 <polyline key={stroke.id} points={stroke.points.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke={stroke.color} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
               ))}
               {draftStroke ? <polyline points={draftStroke.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke={whiteboardColor} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" /> : null}
