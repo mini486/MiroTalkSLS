@@ -36,8 +36,9 @@ import type { EndpointProbeResult, SignalingKind } from "@/lib/signaling/types";
 import { createDefaultSettings, type AppSettings } from "@/lib/settings";
 import { hasTurnServer, parseIceServers, stringifyIceServers } from "@/lib/webrtc/config";
 import type { LocalMediaController } from "@/hooks/use-local-media";
+import { useLanguage } from "@/lib/language";
 
-export type SettingsTab = "signaling" | "webrtc" | "diagnostics";
+export type SettingsTab = "language" | "signaling" | "webrtc" | "diagnostics";
 
 interface SettingsDialogProps {
   open: boolean;
@@ -78,6 +79,7 @@ export function SettingsDialog({
   media,
   roomCode,
 }: SettingsDialogProps) {
+  const { language, setLanguage, t } = useLanguage();
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [draft, setDraft] = useState<SettingsDraft>(() => createDraft(settings));
   const [error, setError] = useState<string | null>(null);
@@ -171,11 +173,26 @@ export function SettingsDialog({
         </DialogHeader>
 
         <Tabs value={tab} onValueChange={(value) => setTab(value as SettingsTab)} className="mt-2">
-          <TabsList className="grid h-11 w-full grid-cols-3 bg-secondary">
+          <TabsList className="grid h-11 w-full grid-cols-4 bg-secondary">
+            <TabsTrigger value="language" className="data-[state=active]:bg-background">{t("Language")}</TabsTrigger>
             <TabsTrigger value="signaling" className="data-[state=active]:bg-background">Signaling</TabsTrigger>
             <TabsTrigger value="webrtc" className="data-[state=active]:bg-background">WebRTC</TabsTrigger>
             <TabsTrigger value="diagnostics" className="data-[state=active]:bg-background">Diagnostics</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="language" className="space-y-4 pt-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium" htmlFor="app-language">{t("Display language")}</label>
+              <Select value={language} onValueChange={(value) => { if (value === "en" || value === "ja") setLanguage(value); }}>
+                <SelectTrigger id="app-language" className="h-11 bg-background"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ja">日本語</SelectItem>
+                  <SelectItem value="en">English</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs leading-5 text-muted-foreground">{t("The language is saved on this device and stays selected when you enter or reopen a room.")}</p>
+            </div>
+          </TabsContent>
 
           <TabsContent value="signaling" className="space-y-5 pt-4">
             <div className="rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm leading-6 text-foreground">
