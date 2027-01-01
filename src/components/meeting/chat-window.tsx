@@ -6,6 +6,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
+  type ReactNode,
 } from "react";
 import type { LocalMediaController } from "@/hooks/use-local-media";
 import type { MeshPeer } from "@/lib/signaling/webtorrent-mesh";
@@ -129,6 +130,24 @@ function Resizer({ label, width, min, max, direction, onChange, className }: Res
   );
 }
 
+function renderInlineMarkdown(value: string): ReactNode[] {
+  return value.split(/(\*\*[^*\n]+\*\*|~~[^~\n]+~~|`[^`\n]+`|\*[^*\n]+\*)/g).map((part, index) => {
+    if (part.startsWith("**") && part.endsWith("**")) return <strong key={index}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith("~~") && part.endsWith("~~")) return <s key={index}>{part.slice(2, -2)}</s>;
+    if (part.startsWith("`") && part.endsWith("`")) return <code key={index}>{part.slice(1, -1)}</code>;
+    if (part.startsWith("*") && part.endsWith("*")) return <em key={index}>{part.slice(1, -1)}</em>;
+    return <span key={index}>{part}</span>;
+  });
+}
+
+function renderMarkdown(value: string): ReactNode[] {
+  return value.split(/```([\s\S]*?)```/g).map((part, index) =>
+    index % 2 === 1
+      ? <pre key={index}><code>{part.replace(/^\n|\n$/g, "")}</code></pre>
+      : <p key={index}>{renderInlineMarkdown(part)}</p>,
+  );
+}
+
 function MessageContent({ body }: { body: string }) {
   const [preview, setPreview] = useState<{
     title?: string | undefined;
@@ -174,7 +193,7 @@ function MessageContent({ body }: { body: string }) {
     return () => controller.abort();
   }, [url, isImage]);
 
-  if (!url) return <p>{body}</p>;
+  if (!url) return <div className="mt-chat-markdown">{renderMarkdown(body)}</div>;
   if (isImage) {
     return (
       <a className="mt-chat-image-link" href={url} target="_blank" rel="noopener noreferrer">

@@ -1501,3 +1501,41 @@
   border-radius: 999px;
   accent-color: #6ee7b7;
 }
+
+
+/* Safe, lightweight Markdown rendering in room chat messages. */
+.mt-chat-markdown p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.mt-chat-markdown p + p { margin-top: 5px; }
+.mt-chat-markdown strong { color: #fff; font-weight: 750; }
+.mt-chat-markdown em { font-style: italic; }
+.mt-chat-markdown s { opacity: .75; }
+.mt-chat-markdown code {
+  padding: 1px 5px;
+  border: 1px solid #ffffff1c;
+  border-radius: 5px;
+  background: #101114;
+  color: #b7f7d7;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: .92em;
+}
+.mt-chat-markdown pre {
+  max-width: 100%;
+  margin: 6px 0;
+  padding: 9px 10px;
+  overflow-x: auto;
+  border: 1px solid #ffffff1c;
+  border-radius: 8px;
+  background: #111216;
+}
+.mt-chat-markdown pre code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #e4e4e7;
+  white-space: pre;
+}
