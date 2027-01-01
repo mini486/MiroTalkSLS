@@ -9,9 +9,9 @@ import {
 import { useLocalMedia, type LocalMediaController } from "@/hooks/use-local-media";
 import { createDefaultSettings, type AppSettings } from "@/lib/settings";
 import { normalizeRoomCode } from "@/lib/room-code";
-import { WebTorrentMesh, type MeshFileMessage, type MeshPeer, type MeshReaction } from "@/lib/signaling/webtorrent-mesh";
+import { WebTorrentMesh, type MeshFileMessage, type MeshPeer, type MeshReaction, type MeshPoll, type MeshPollVote } from "@/lib/signaling/webtorrent-mesh";
 import { cn } from "@/lib/utils";
-import { ChatWindow, readWidth, type ChatMessage, type ChatView } from "./chat-window";
+import { ChatWindow, readWidth, type ChatMessage, type ChatPoll, type ChatView } from "./chat-window";
 import { currentDeviceId, deviceList } from "./device-select";
 import { Fa } from "./fa";
 import { PreCall } from "./pre-call";
@@ -145,6 +145,17 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
             return { ...message, reactions };
           }));
         },
+        onPoll: (poll: MeshPoll) => {
+          setMessages((current) => [...current, { id: poll.id, author: poll.author, body: poll.question, sentAt: poll.sentAt, isRemote: true, poll: { question: poll.question, options: poll.options, votes: [] } }]);
+        },
+        onPollVote: (vote: MeshPollVote) => {
+          setMessages((current) => current.map((message) => {
+            if (message.id !== vote.pollId || !message.poll || vote.optionIndex >= message.poll.options.length) return message;
+            const votes = message.poll.votes.filter((item) => item.peerId !== vote.peerId);
+            votes.push({ peerId: vote.peerId, optionIndex: vote.optionIndex });
+            return { ...message, poll: { ...message.poll, votes } };
+          }));
+        },
         onFile: (file: MeshFileMessage) => {
           const blob = new Blob([new Uint8Array(file.data).buffer], { type: file.type || "application/octet-stream" });
           setMessages((current) => [...current, { id: file.id, author: file.author, body: "", sentAt: file.sentAt, isRemote: true, attachmentUrl: URL.createObjectURL(blob), attachmentName: file.name, attachmentSize: file.size }]);
@@ -197,6 +208,22 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     const message: ChatMessage = { id: crypto.randomUUID(), author: displayName.trim() || "You", body: title, sentAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), isRemote: false, gifUrl: url };
     setMessages((current) => [...current, message]);
     meshRef.current?.sendGif(url, title, message.id);
+  };
+
+  const createPoll = (question: string, options: string[]) => {
+    const id = meshRef.current?.sendPoll(question, options) ?? crypto.randomUUID();
+    const poll: ChatPoll = { question: question.trim(), options: options.map((option) => option.trim()).filter(Boolean).slice(0, 4), votes: [] };
+    setMessages((current) => [...current, { id, author: displayName.trim() || "You", body: poll.question, sentAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), isRemote: false, poll }]);
+  };
+
+  const votePoll = (pollId: string, optionIndex: number) => {
+    setMessages((current) => current.map((message) => {
+      if (message.id !== pollId || !message.poll || optionIndex < 0 || optionIndex >= message.poll.options.length) return message;
+      const votes = message.poll.votes.filter((vote) => vote.peerId !== "local");
+      votes.push({ peerId: "local", optionIndex });
+      return { ...message, poll: { ...message.poll, votes } };
+    }));
+    meshRef.current?.sendPollVote(pollId, optionIndex);
   };
 
   const reactToMessage = (messageId: string, emoji: string) => {
@@ -387,6 +414,8 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           messages={messages}
           onSend={sendMessage}
           onReact={reactToMessage}
+          onCreatePoll={createPoll}
+          onVotePoll={votePoll}
           onSendGif={sendGif}
           onSendFile={sendFile}
           fileTransferProgress={fileTransferProgress}
