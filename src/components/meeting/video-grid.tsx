@@ -131,6 +131,7 @@ export function VideoGrid({ media, displayName, profileAvatar = null, peers, han
         avatarUrl={profileAvatar}
         mirror={!media.isScreenSharing}
         contain={media.isScreenSharing}
+        screenSharing={media.isScreenSharing}
         cameraOff={!media.videoEnabled && !media.isScreenSharing}
         micOff={!media.stream || !media.audioEnabled}
         activeSpeaker={activeSpeaker === "local"}
@@ -145,6 +146,8 @@ export function VideoGrid({ media, displayName, profileAvatar = null, peers, han
           label={peer.name}
           avatarUrl={peer.avatar ?? null}
           muted={false}
+          contain={peer.screenSharing ?? false}
+          screenSharing={peer.screenSharing ?? false}
           activeSpeaker={activeSpeaker === peer.id}
           handRaised={peer.handRaised ?? false}
           {...(peer.quality ? { connectionQuality: peer.quality } : {})}
