@@ -352,6 +352,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
             setReadCount(0);
           }}
           displayName={displayName}
+          profileAvatar={profileAvatar}
           media={media}
           peers={peers}
         />
