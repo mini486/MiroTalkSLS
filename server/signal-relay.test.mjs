@@ -120,3 +120,101 @@ test("the relay forwards offers and answers only within the same room", async (t
   a.off("message", onUnexpectedOffer);
   assert.equal(crossRoomOfferReceived, false);
 });
+
+test("two WebRTC peers exchange data over the relayed offer/answer", async (t) => {
+  const server = createServer();
+  const closeRelay = attachSignalRelay(server, { allowedOrigin: ORIGIN });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const url = `ws://127.0.0.1:${address.port}/signal`;
+  const a = await openPeer(url);
+  const b = await openPeer(url);
+  let offerer;
+  let answerer;
+
+  t.after(async () => {
+    await Promise.all([
+      offerer?.close().catch(() => undefined),
+      answerer?.close().catch(() => undefined),
+    ]);
+    a.close();
+    b.close();
+    closeRelay();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  const aAck = nextMessage(a, (message) => message.action === "announce" && message.interval);
+  announce(a, ROOM_A, PEER_A);
+  await aAck;
+  const bAck = nextMessage(b, (message) => message.action === "announce" && message.interval);
+  announce(b, ROOM_A, PEER_B);
+  await bAck;
+
+  const { RTCPeerConnection } = await import("werift");
+  const rtcConfig = { iceServers: [], iceUseDefaultStunServer: false };
+  offerer = new RTCPeerConnection(rtcConfig);
+  answerer = new RTCPeerConnection(rtcConfig);
+
+  const outgoingChannel = offerer.createDataChannel("mirotalksls");
+  let incomingChannelPromiseResolve;
+  const incomingChannelPromise = new Promise((resolve) => {
+    incomingChannelPromiseResolve = resolve;
+  });
+  answerer.ondatachannel = ({ channel }) => incomingChannelPromiseResolve(channel);
+
+  await offerer.setLocalDescription(await offerer.createOffer());
+  assert.ok(offerer.localDescription?.sdp);
+
+  const receivedOfferPromise = nextMessage(a, (message) => message.offer);
+  b.send(JSON.stringify({
+    action: "announce",
+    info_hash: ROOM_A,
+    peer_id: PEER_B,
+    offers: [{
+      offer_id: OFFER_ID,
+      offer: offerer.localDescription,
+    }],
+  }));
+  const receivedOffer = await receivedOfferPromise;
+
+  await answerer.setRemoteDescription(receivedOffer.offer);
+  await answerer.setLocalDescription(await answerer.createAnswer());
+  assert.ok(answerer.localDescription?.sdp);
+
+  const receivedAnswerPromise = nextMessage(b, (message) => message.answer);
+  a.send(JSON.stringify({
+    action: "announce",
+    info_hash: ROOM_A,
+    peer_id: PEER_A,
+    to_peer_id: PEER_B,
+    offer_id: OFFER_ID,
+    answer: answerer.localDescription,
+  }));
+  const receivedAnswer = await receivedAnswerPromise;
+  await offerer.setRemoteDescription(receivedAnswer.answer);
+
+  const incomingChannel = await Promise.race([
+    incomingChannelPromise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error("Timed out waiting for remote data channel.")), 8_000)),
+  ]);
+
+  const waitForOpen = (channel) => channel.readyState === "open"
+    ? Promise.resolve()
+    : new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("Timed out waiting for WebRTC data channel to open.")), 8_000);
+        channel.onopen = () => { clearTimeout(timer); resolve(); };
+      });
+  await Promise.all([waitForOpen(outgoingChannel), waitForOpen(incomingChannel)]);
+
+  const receivedText = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("Timed out waiting for peer-to-peer data.")), 5_000);
+    incomingChannel.onmessage = ({ data }) => {
+      clearTimeout(timer);
+      resolve(data.toString());
+    };
+  });
+  outgoingChannel.send("peer-to-peer-data-ok");
+  assert.equal(await receivedText, "peer-to-peer-data-ok");
+});
