@@ -1427,3 +1427,17 @@
 }
 .mt-reaction span { font-size: 14px; line-height: 1; }
 .mt-reaction small { color: #c8c8d0; font-size: 10px; font-weight: 700; }
+
+
+/* Live peer connection quality in the participant list. */
+.mt-peer-quality {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.mt-peer-quality.is-good { color: #6ee7b7; }
+.mt-peer-quality.is-fair { color: #facc75; }
+.mt-peer-quality.is-poor { color: #fca5a5; }
+.mt-peer-quality.is-unknown { color: #a1a1aa; }
