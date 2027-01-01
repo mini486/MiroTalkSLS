@@ -344,6 +344,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           onDockWidthChange={setDockWidth}
           onClose={() => setPanelOpen(false)}
           onInvite={() => void copyInvite()}
+          onGeminiClick={() => setAssistantOpen(true)}
           inviteLabel={inviteLabel}
           messages={messages}
           onSend={sendMessage}
