@@ -122,6 +122,73 @@ function Resizer({ label, width, min, max, direction, onChange, className }: Res
   );
 }
 
+function MessageContent({ body }: { body: string }) {
+  const [preview, setPreview] = useState<{
+    title?: string;
+    description?: string;
+    image?: string;
+    publisher?: string;
+  } | null>(null);
+
+  const trimmed = body.trim();
+  const candidate = /^https?:\\/\\/\\S+$/i.test(trimmed) ? trimmed.replace(/[),.!?]+$/, "") : "";
+  let parsed: URL | null = null;
+  try {
+    if (candidate) parsed = new URL(candidate);
+  } catch {
+    parsed = null;
+  }
+  const url = parsed && (parsed.protocol === "https:" || parsed.protocol === "http:") ? parsed.href : "";
+  const isImage = Boolean(url && /\\.(?:png|jpe?g|gif|webp|avif|bmp)(?:$)/i.test(parsed?.pathname ?? ""));
+
+  useEffect(() => {
+    if (!url || isImage) {
+      setPreview(null);
+      return;
+    }
+    const controller = new AbortController();
+    void fetch(`https://api.microlink.io/?url=${encodeURIComponent(url)}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Preview unavailable");
+        return response.json() as Promise<{ status?: string; data?: { title?: string; description?: string; publisher?: string; image?: { url?: string } } }>;
+      })
+      .then((result) => {
+        const data = result.data;
+        if (result.status === "success" && data) {
+          setPreview({
+            title: data.title,
+            description: data.description,
+            publisher: data.publisher,
+            image: data.image?.url,
+          });
+        }
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [url, isImage]);
+
+  if (!url) return <p>{body}</p>;
+  if (isImage) {
+    return (
+      <a className="mt-chat-image-link" href={url} target="_blank" rel="noopener noreferrer">
+        <img className="mt-chat-image" src={url} alt="Shared image" loading="lazy" />
+      </a>
+    );
+  }
+
+  const hostname = parsed?.hostname.replace(/^www\\./, "") ?? url;
+  return (
+    <a className="mt-link-preview" href={url} target="_blank" rel="noopener noreferrer">
+      {preview?.image ? <img className="mt-link-preview-image" src={preview.image} alt="" loading="lazy" /> : null}
+      <span className="mt-link-preview-copy">
+        <strong>{preview?.title || hostname}</strong>
+        {preview?.description ? <span>{preview.description}</span> : null}
+        <small>{preview?.publisher || hostname}</small>
+      </span>
+    </a>
+  );
+}
+
 export function ChatWindow(props: ChatWindowProps) {
   const { view, docked, messages, peers, media } = props;
   const { t } = useLanguage();
@@ -447,7 +514,7 @@ export function ChatWindow(props: ChatWindowProps) {
                   </div>
                   {message.gifUrl ? <img className="mt-chat-gif" src={message.gifUrl} alt={message.body || "GIF"} loading="lazy" /> : null}
                   {message.attachmentUrl ? <a className="mt-chat-file" href={message.attachmentUrl} download={message.attachmentName || "shared-file"}><Fa icon="file-arrow-down" /> <span>{message.attachmentName}</span><small>{message.attachmentSize ? `${(message.attachmentSize / 1024).toFixed(1)} KB` : ""}</small></a> : null}
-                  {!message.gifUrl && !message.attachmentUrl && message.body ? <p>{message.body}</p> : null}
+                  {!message.gifUrl && !message.attachmentUrl && message.body ? <MessageContent body={message.body} /> : null}
                 </div>
               </article>
             ))
