@@ -62,6 +62,8 @@ interface ChatWindowProps {
   handRaised: boolean;
   sharedNotes: string;
   onSharedNotesChange: (content: string) => void;
+  dmReadCounts: Record<string, number>;
+  onMarkDmRead: (peerId: string, count: number) => void;
   media: LocalMediaController;
   peers: MeshPeer[];
 }
@@ -256,6 +258,12 @@ export function ChatWindow(props: ChatWindowProps) {
   const threadMessages = activeDmPeerId
     ? messages.filter((message) => message.directPeerId === activeDmPeerId)
     : messages.filter((message) => !message.directPeerId);
+  useEffect(() => {
+    if (view !== "chat" || !activeDmPeerId) return;
+    const count = messages.filter((message) => message.directPeerId === activeDmPeerId && message.isRemote).length;
+    props.onMarkDmRead(activeDmPeerId, count);
+  }, [activeDmPeerId, messages, props.onMarkDmRead, view]);
+
   const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
   const filteredMessages = normalizedSearch
     ? threadMessages.filter((message) => [message.author, message.body, message.attachmentName ?? ""].some((value) => value.toLocaleLowerCase().includes(normalizedSearch)))
@@ -367,6 +375,7 @@ export function ChatWindow(props: ChatWindowProps) {
       local: true,
       screenSharing: media.isScreenSharing,
       handRaised: props.handRaised,
+      unreadCount: 0,
       quality: undefined,
       rttMs: undefined,
     },
@@ -379,6 +388,7 @@ export function ChatWindow(props: ChatWindowProps) {
       local: false,
       screenSharing: peer.screenSharing ?? false,
       handRaised: peer.handRaised ?? false,
+      unreadCount: Math.max(0, messages.filter((message) => message.directPeerId === peer.id && message.isRemote).length - (props.dmReadCounts[peer.id] ?? 0)),
       quality: peer.quality,
       rttMs: peer.rttMs,
     })),
@@ -489,6 +499,7 @@ export function ChatWindow(props: ChatWindowProps) {
               {!person.local ? (
                 <button type="button" className="mt-dm-open" onClick={() => { setActiveDmPeerId(person.id); setGeminiActive(false); props.onViewChange("chat"); }} aria-label={`Message ${person.name}`} title="個別メッセージ">
                   <Fa icon="message" />
+                  {person.unreadCount > 0 ? <span className="mt-dm-unread">{person.unreadCount > 99 ? "99+" : person.unreadCount}</span> : null}
                 </button>
               ) : null}
             </li>
