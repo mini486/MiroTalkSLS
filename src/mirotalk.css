@@ -1589,3 +1589,76 @@
 .mt-chat-replying > div { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 3px; }
 .mt-chat-replying button { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; }
 .mt-chat-replying button:hover { background: #ffffff14; }
+
+
+/* Lightweight P2P room polls. */
+.mt-poll-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: min(250px, 100%);
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid #ffffff1f;
+  border-radius: 11px;
+  background: #1a1b20;
+}
+.mt-poll-question { color: #f4f4f5; font-size: 13px; line-height: 1.45; }
+.mt-poll-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 8px;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #ffffff1a;
+  border-radius: 8px;
+  background: #ffffff08;
+  color: #e4e4e7;
+  text-align: left;
+  cursor: pointer;
+}
+.mt-poll-option:hover { background: #ffffff12; }
+.mt-poll-option.is-selected { border-color: #6ee7b7a6; background: #1d80502b; }
+.mt-poll-option-label { overflow-wrap: anywhere; font-size: 12px; }
+.mt-poll-option > small { color: #a1a1aa; font-size: 10px; white-space: nowrap; }
+.mt-poll-meter {
+  grid-column: 1 / -1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #ffffff16;
+}
+.mt-poll-meter > span { display: block; height: 100%; border-radius: inherit; background: #6ee7b7; }
+.mt-poll-total { color: #a1a1aa; font-size: 10px; }
+.mt-poll-builder {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid #ffffff18;
+  background: #1b1c20;
+}
+.mt-poll-builder > strong { color: #e4e4e7; font-size: 12px; }
+.mt-poll-builder input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #ffffff20;
+  border-radius: 8px;
+  background: #111216;
+  color: #f4f4f5;
+  font-size: 12px;
+}
+.mt-poll-builder-option { display: flex; align-items: center; gap: 6px; }
+.mt-poll-builder-option button { width: 28px; height: 30px; border-radius: 7px; }
+.mt-poll-builder-option button:hover { background: #ffffff14; }
+.mt-poll-builder-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.mt-poll-builder-actions button {
+  padding: 7px 9px;
+  border: 1px solid #ffffff20;
+  border-radius: 8px;
+  color: #d4d4d8;
+  font-size: 11px;
+}
+.mt-poll-builder-actions button.is-primary { border-color: #6ee7b7; background: #1d805044; color: #d1fae5; }
+.mt-poll-builder-actions button:disabled { opacity: .4; cursor: not-allowed; }
