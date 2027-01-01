@@ -29,6 +29,7 @@ export function useLocalMedia() {
   const [noiseSuppressionEnabled, setNoiseSuppressionEnabled] = useState(true);
   const [echoCancellationEnabled, setEchoCancellationEnabled] = useState(true);
   const [autoGainControlEnabled, setAutoGainControlEnabled] = useState(true);
+  const [lowBandwidthEnabled, setLowBandwidthEnabled] = useState(false);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +92,10 @@ export function useLocalMedia() {
           echoCancellation: echoCancellationEnabled,
           autoGainControl: autoGainControlEnabled,
         },
-        video: video ? { deviceId: { exact: video } } : true,
+        video: video || lowBandwidthEnabled ? {
+          ...(video ? { deviceId: { exact: video } } : {}),
+          ...(lowBandwidthEnabled ? { width: { ideal: 640, max: 640 }, height: { ideal: 360, max: 360 }, frameRate: { ideal: 15, max: 15 } } : {}),
+        } : true,
       });
       next.getAudioTracks().forEach((track) => {
         track.enabled = audioEnabled;
@@ -107,7 +111,7 @@ export function useLocalMedia() {
     } finally {
       setIsStarting(false);
     }
-  }, [audioEnabled, autoGainControlEnabled, echoCancellationEnabled, noiseSuppressionEnabled, setActiveStream, videoEnabled]);
+  }, [audioEnabled, autoGainControlEnabled, echoCancellationEnabled, lowBandwidthEnabled, noiseSuppressionEnabled, setActiveStream, videoEnabled]);
 
   const stopPreview = useCallback(() => {
     stopTracks(streamRef.current);
@@ -144,6 +148,17 @@ export function useLocalMedia() {
   const toggleNoiseSuppression = useCallback(() => setNoiseSuppressionEnabled((current) => !current), []);
   const toggleEchoCancellation = useCallback(() => setEchoCancellationEnabled((current) => !current), []);
   const toggleAutoGainControl = useCallback(() => setAutoGainControlEnabled((current) => !current), []);
+
+  useEffect(() => {
+    const constraints: MediaTrackConstraints = lowBandwidthEnabled
+      ? { width: { ideal: 640, max: 640 }, height: { ideal: 360, max: 360 }, frameRate: { ideal: 15, max: 15 } }
+      : { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+    streamRef.current?.getVideoTracks().forEach((track) => {
+      void track.applyConstraints(constraints).catch(() => undefined);
+    });
+  }, [lowBandwidthEnabled]);
+  const toggleLowBandwidth = useCallback(() => setLowBandwidthEnabled((current) => !current), []);
+
 
   const toggleVideo = useCallback(() => {
     if (screenStreamRef.current) return;
@@ -209,6 +224,7 @@ export function useLocalMedia() {
     noiseSuppressionEnabled,
     echoCancellationEnabled,
     autoGainControlEnabled,
+    lowBandwidthEnabled,
     isScreenSharing,
     isStarting,
     error,
@@ -219,6 +235,7 @@ export function useLocalMedia() {
     toggleNoiseSuppression,
     toggleEchoCancellation,
     toggleAutoGainControl,
+    toggleLowBandwidth,
     startScreenShare,
     stopScreenShare,
   };
