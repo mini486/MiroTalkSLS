@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useLanguage } from "@/lib/language";
-import { Bot, LoaderCircle, Send, Sparkles, X } from "lucide-react";
+import { LoaderCircle, Send, Sparkles, X } from "lucide-react";
 
 type Message = { role: "user" | "model"; text: string };
 
@@ -45,13 +45,7 @@ export function GeminiAssistant({ onClose, inline = false }: { onClose: () => vo
         <button type="button" onClick={onClose} aria-label={t("Close assistant")}><X size={18} /></button>
       </header>
       <div className="mt-ai-messages" aria-live="polite">
-        {messages.length === 0 ? (
-          <div className="mt-ai-empty">
-            <Bot size={30} />
-            <strong>{t("How can I help?")}</strong>
-            <p>{t("Ask a question or request a summary. Your AI conversation is visible only to you.")}</p>
-          </div>
-        ) : messages.map((message, index) => (
+        {messages.map((message, index) => (
           <article key={index} className={message.role === "user" ? "mt-ai-message is-user" : "mt-ai-message"}>
             <span>{message.role === "user" ? t("You") : "Gemini"}</span>
             <p>{message.text}</p>
