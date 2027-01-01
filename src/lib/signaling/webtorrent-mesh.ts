@@ -67,6 +67,15 @@ export interface MeshMessageReceipt {
   status: "delivered" | "read";
 }
 
+export interface MeshWhiteboardPoint { x: number; y: number; }
+
+export interface MeshWhiteboardStroke {
+  id: string;
+  peerId: string;
+  color: string;
+  points: MeshWhiteboardPoint[];
+}
+
 export interface MeshSharedNotes {
   content: string;
   updatedAt: number;
@@ -104,6 +113,8 @@ export interface WebTorrentMeshCallbacks {
   onPoll: (poll: MeshPoll) => void;
   onPollVote: (vote: MeshPollVote) => void;
   onSharedNotes: (notes: MeshSharedNotes) => void;
+  onWhiteboardStroke: (stroke: MeshWhiteboardStroke) => void;
+  onWhiteboardClear: () => void;
   onFile: (file: MeshFileMessage) => void;
 }
 
@@ -206,6 +217,26 @@ function base64ToBytes(value: string): Uint8Array | null {
   }
 }
 
+function parseWhiteboardStroke(value: unknown): MeshWhiteboardStroke | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  const id = record["id"];
+  const peerId = record["peerId"];
+  const color = record["color"];
+  const points = record["points"];
+  if (typeof id !== "string" || id.length === 0 || id.length > 128 || typeof peerId !== "string" || peerId.length > 64 || typeof color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(color) || !Array.isArray(points) || points.length < 2 || points.length > 120) return null;
+  const normalized: MeshWhiteboardPoint[] = [];
+  for (const item of points) {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) return null;
+    const point = item as Record<string, unknown>;
+    const x = point["x"];
+    const y = point["y"];
+    if (typeof x !== "number" || !Number.isFinite(x) || x < 0 || x > 1000 || typeof y !== "number" || !Number.isFinite(y) || y < 0 || y > 600) return null;
+    normalized.push({ x, y });
+  }
+  return { id, peerId, color, points: normalized };
+}
+
 function safeJson(value: unknown): Record<string, unknown> | null {
   if (typeof value !== "string" || value.length > 128_000) return null;
   try {
@@ -237,6 +268,7 @@ export class WebTorrentMesh {
   private localHandRaised = false;
   private sharedNotesContent = "";
   private sharedNotesUpdatedAt = 0;
+  private whiteboardStrokes: MeshWhiteboardStroke[] = [];
   private readonly rtcConfig: WebRtcConfig;
   private readonly callbacks: WebTorrentMeshCallbacks;
   private readonly peerId = randomBytes(20);
@@ -278,6 +310,29 @@ export class WebTorrentMesh {
     this.announceTimer = setInterval(() => {
       void this.announceToConnectedTrackers();
     }, TRACKER_ANNOUNCE_INTERVAL);
+  }
+
+  sendWhiteboardStroke(color: string, points: MeshWhiteboardPoint[]): MeshWhiteboardStroke | null {
+    if (!/^#[0-9a-fA-F]{6}$/.test(color) || points.length < 2) return null;
+    const normalizedPoints = points.slice(0, 120).map((point) => ({
+      x: Math.max(0, Math.min(1000, Math.round(point.x))),
+      y: Math.max(0, Math.min(600, Math.round(point.y))),
+    }));
+    const stroke: MeshWhiteboardStroke = { id: crypto.randomUUID(), peerId: toHex(this.peerId), color, points: normalizedPoints };
+    this.whiteboardStrokes = [...this.whiteboardStrokes, stroke].slice(-30);
+    const encoded = JSON.stringify({ type: "whiteboard-stroke", stroke });
+    for (const peer of this.peers.values()) {
+      if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
+    }
+    return stroke;
+  }
+
+  clearWhiteboard(): void {
+    this.whiteboardStrokes = [];
+    const encoded = JSON.stringify({ type: "whiteboard-clear" });
+    for (const peer of this.peers.values()) {
+      if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
+    }
   }
 
   setSharedNotes(content: string, updatedAt: number): void {
@@ -770,7 +825,7 @@ export class WebTorrentMesh {
 
   private bindDataChannel(entry: PeerEntry, channel: RTCDataChannel): void {
     channel.onopen = () => {
-      channel.send(JSON.stringify({ type: "hello", peerId: toHex(this.peerId), name: this.displayName, avatar: this.profileAvatar, audioEnabled: this.localAudioEnabled, videoEnabled: this.localVideoEnabled, screenSharing: this.localScreenSharing, handRaised: this.localHandRaised, sharedNotes: this.sharedNotesContent, sharedNotesUpdatedAt: this.sharedNotesUpdatedAt }));
+      channel.send(JSON.stringify({ type: "hello", peerId: toHex(this.peerId), name: this.displayName, avatar: this.profileAvatar, audioEnabled: this.localAudioEnabled, videoEnabled: this.localVideoEnabled, screenSharing: this.localScreenSharing, handRaised: this.localHandRaised, sharedNotes: this.sharedNotesContent, sharedNotesUpdatedAt: this.sharedNotesUpdatedAt, whiteboardStrokes: this.whiteboardStrokes }));
       this.publishPeer(entry);
       this.callbacks.onStatus("Peer-to-peer data channel connected.");
     };
@@ -822,6 +877,16 @@ export class WebTorrentMesh {
           this.sharedNotesUpdatedAt = notesUpdatedAt;
           this.callbacks.onSharedNotes({ content: notesContent, updatedAt: notesUpdatedAt });
         }
+        const boardState = data["whiteboardStrokes"];
+        if (Array.isArray(boardState)) {
+          const incoming = boardState.slice(-30).map(parseWhiteboardStroke).filter((stroke): stroke is MeshWhiteboardStroke => stroke !== null);
+          if (incoming.length > 0) {
+            const existing = new Set(this.whiteboardStrokes.map((stroke) => stroke.id));
+            const fresh = incoming.filter((stroke) => !existing.has(stroke.id));
+            this.whiteboardStrokes = [...this.whiteboardStrokes, ...fresh].slice(-30);
+            fresh.forEach((stroke) => this.callbacks.onWhiteboardStroke(stroke));
+          }
+        }
         this.publishPeer(entry);
       } else if (data["type"] === "typing-status") {
         if (typeof data["isTyping"] !== "boolean") return;
@@ -837,6 +902,15 @@ export class WebTorrentMesh {
         if (typeof data["handRaised"] !== "boolean") return;
         entry.handRaised = data["handRaised"];
         this.publishPeer(entry);
+      } else if (data["type"] === "whiteboard-stroke") {
+        const stroke = parseWhiteboardStroke(data["stroke"]);
+        if (!stroke || this.whiteboardStrokes.some((item) => item.id === stroke.id)) return;
+        const normalized = { ...stroke, peerId: entry.id };
+        this.whiteboardStrokes = [...this.whiteboardStrokes, normalized].slice(-30);
+        this.callbacks.onWhiteboardStroke(normalized);
+      } else if (data["type"] === "whiteboard-clear") {
+        this.whiteboardStrokes = [];
+        this.callbacks.onWhiteboardClear();
       } else if (data["type"] === "shared-notes") {
         const content = data["content"];
         const updatedAt = data["updatedAt"];
