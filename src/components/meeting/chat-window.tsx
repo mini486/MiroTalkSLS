@@ -15,6 +15,8 @@ import { useLanguage } from "@/lib/language";
 import { getAvatarInitials, getAvatarStyle } from "@/lib/avatar";
 import { GeminiAssistant } from "./gemini-assistant";
 
+export interface ChatReaction { emoji: string; peerId: string; author: string; }
+
 export interface ChatMessage {
   id: string;
   author: string;
@@ -25,6 +27,7 @@ export interface ChatMessage {
   attachmentUrl?: string;
   attachmentName?: string;
   attachmentSize?: number;
+  reactions?: ChatReaction[];
 }
 
 export type ChatView = "chat" | "people";
@@ -42,6 +45,7 @@ interface ChatWindowProps {
   inviteLabel: string;
   messages: ChatMessage[];
   onSend: (body: string) => void;
+  onReact: (messageId: string, emoji: string) => void;
   onSendGif: (url: string, title: string) => void;
   onSendFile: (file: File) => void;
   onClear: () => void;
@@ -50,6 +54,8 @@ interface ChatWindowProps {
   media: LocalMediaController;
   peers: MeshPeer[];
 }
+
+const REACTION_EMOJIS = ["👍", "❤️", "😂", "😮", "🎉", "👏"];
 
 const EMOJIS = [
   "😀",
@@ -515,6 +521,17 @@ export function ChatWindow(props: ChatWindowProps) {
                   {message.gifUrl ? <img className="mt-chat-gif" src={message.gifUrl} alt={message.body || "GIF"} loading="lazy" /> : null}
                   {message.attachmentUrl ? <a className="mt-chat-file" href={message.attachmentUrl} download={message.attachmentName || "shared-file"}><Fa icon="file-arrow-down" /> <span>{message.attachmentName}</span><small>{message.attachmentSize ? `${(message.attachmentSize / 1024).toFixed(1)} KB` : ""}</small></a> : null}
                   {!message.gifUrl && !message.attachmentUrl && message.body ? <MessageContent body={message.body} /> : null}
+                  <div className="mt-message-reactions">
+                    {REACTION_EMOJIS.map((emoji) => {
+                      const count = message.reactions?.filter((reaction) => reaction.emoji === emoji).length ?? 0;
+                      const selected = message.reactions?.some((reaction) => reaction.peerId === "local" && reaction.emoji === emoji) ?? false;
+                      return (
+                        <button type="button" key={emoji} className={cn("mt-reaction", selected && "is-selected")} onClick={() => props.onReact(message.id, emoji)} aria-label={`React ${emoji}${count ? `, ${count} reactions` : ""}`} aria-pressed={selected}>
+                          <span>{emoji}</span>{count ? <small>{count}</small> : null}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </article>
             ))

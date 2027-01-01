@@ -17,6 +17,13 @@ export interface MeshChatMessage {
   gifUrl?: string;
 }
 
+export interface MeshReaction {
+  messageId: string;
+  peerId: string;
+  author: string;
+  emoji: string | null;
+}
+
 export interface MeshFileMessage {
   id: string;
   peerId: string;
@@ -33,6 +40,7 @@ export interface WebTorrentMeshCallbacks {
   onPeer: (peer: MeshPeer) => void;
   onPeerLeft: (peerId: string) => void;
   onMessage: (message: MeshChatMessage) => void;
+  onReaction: (reaction: MeshReaction) => void;
   onFile: (file: MeshFileMessage) => void;
 }
 
@@ -214,9 +222,9 @@ export class WebTorrentMesh {
     }
   }
 
-  sendGif(url: string, title: string): void {
+  sendGif(url: string, title: string, messageId: string = crypto.randomUUID()): void {
     if (!url.startsWith("https://static.klipy.com/") || url.length > 2048) return;
-    const message = { type: "chat", id: crypto.randomUUID(), peerId: toHex(this.peerId), author: this.displayName, body: title.trim().slice(0, 100), gifUrl: url, sentAt: new Date().toISOString() };
+    const message = { type: "chat", id: messageId, peerId: toHex(this.peerId), author: this.displayName, body: title.trim().slice(0, 100), gifUrl: url, sentAt: new Date().toISOString() };
     const encoded = JSON.stringify(message);
     for (const peer of this.peers.values()) if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
   }
@@ -242,7 +250,15 @@ export class WebTorrentMesh {
     }
   }
 
-  sendChat(body: string): void {
+  sendReaction(messageId: string, emoji: string | null): void {
+    if (!messageId || messageId.length > 128 || (emoji !== null && !["👍", "❤️", "😂", "😮", "🎉", "👏"].includes(emoji))) return;
+    const encoded = JSON.stringify({ type: "reaction", messageId, emoji, peerId: toHex(this.peerId), author: this.displayName });
+    for (const peer of this.peers.values()) {
+      if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
+    }
+  }
+
+  sendChat(body: string, messageId: string = crypto.randomUUID()): void {
     const normalizedBody = body.trim().slice(0, 1000);
     if (!normalizedBody) return;
     const message = {
@@ -621,6 +637,12 @@ export class WebTorrentMesh {
           ...(typeof gifUrl === "string" ? { gifUrl } : {}),
           sentAt: new Date(sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
         });
+      } else if (data["type"] === "reaction") {
+        const messageId = data["messageId"];
+        const emoji = data["emoji"];
+        if (typeof messageId !== "string" || messageId.length === 0 || messageId.length > 128) return;
+        if (emoji !== null && (typeof emoji !== "string" || !["👍", "❤️", "😂", "😮", "🎉", "👏"].includes(emoji))) return;
+        this.callbacks.onReaction({ messageId, peerId: entry.id, author: entry.name, emoji: emoji as string | null });
       } else if (data["type"] === "leave") {
         this.removeEntry(entry);
       }

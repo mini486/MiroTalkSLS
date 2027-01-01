@@ -9,7 +9,7 @@ import {
 import { useLocalMedia, type LocalMediaController } from "@/hooks/use-local-media";
 import { createDefaultSettings, type AppSettings } from "@/lib/settings";
 import { normalizeRoomCode } from "@/lib/room-code";
-import { WebTorrentMesh, type MeshFileMessage, type MeshPeer } from "@/lib/signaling/webtorrent-mesh";
+import { WebTorrentMesh, type MeshFileMessage, type MeshPeer, type MeshReaction } from "@/lib/signaling/webtorrent-mesh";
 import { cn } from "@/lib/utils";
 import { ChatWindow, readWidth, type ChatMessage, type ChatView } from "./chat-window";
 import { currentDeviceId, deviceList } from "./device-select";
@@ -136,6 +136,14 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         onMessage: (message) => {
           setMessages((current) => [...current, { ...message, isRemote: true }]);
         },
+        onReaction: (reaction: MeshReaction) => {
+          setMessages((current) => current.map((message) => {
+            if (message.id !== reaction.messageId) return message;
+            const reactions = (message.reactions ?? []).filter((item) => item.peerId !== reaction.peerId);
+            if (reaction.emoji) reactions.push({ emoji: reaction.emoji, peerId: reaction.peerId, author: reaction.author });
+            return { ...message, reactions };
+          }));
+        },
         onFile: (file: MeshFileMessage) => {
           const blob = new Blob([new Uint8Array(file.data).buffer], { type: file.type || "application/octet-stream" });
           setMessages((current) => [...current, { id: file.id, author: file.author, body: "", sentAt: file.sentAt, isRemote: true, attachmentUrl: URL.createObjectURL(blob), attachmentName: file.name, attachmentSize: file.size }]);
@@ -180,13 +188,26 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
       isRemote: false,
     };
     setMessages((current) => [...current, message]);
-    meshRef.current?.sendChat(body);
+    meshRef.current?.sendChat(body, message.id);
   };
 
   const sendGif = (url: string, title: string) => {
     const message: ChatMessage = { id: crypto.randomUUID(), author: displayName.trim() || "You", body: title, sentAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), isRemote: false, gifUrl: url };
     setMessages((current) => [...current, message]);
-    meshRef.current?.sendGif(url, title);
+    meshRef.current?.sendGif(url, title, message.id);
+  };
+
+  const reactToMessage = (messageId: string, emoji: string) => {
+    const current = messages.find((message) => message.id === messageId);
+    const existing = current?.reactions?.find((reaction) => reaction.peerId === "local");
+    const nextEmoji = existing?.emoji === emoji ? null : emoji;
+    setMessages((items) => items.map((message) => {
+      if (message.id !== messageId) return message;
+      const reactions = (message.reactions ?? []).filter((reaction) => reaction.peerId !== "local");
+      if (nextEmoji) reactions.push({ emoji: nextEmoji, peerId: "local", author: displayName.trim() || "You" });
+      return { ...message, reactions };
+    }));
+    meshRef.current?.sendReaction(messageId, nextEmoji);
   };
 
   const sendFile = (file: File) => {
@@ -354,6 +375,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           inviteLabel={inviteLabel}
           messages={messages}
           onSend={sendMessage}
+          onReact={reactToMessage}
           onSendGif={sendGif}
           onSendFile={sendFile}
           onClear={() => {
