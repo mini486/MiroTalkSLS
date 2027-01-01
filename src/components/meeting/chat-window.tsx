@@ -682,13 +682,13 @@ export function ChatWindow(props: ChatWindowProps) {
                 if (stroke.text) return <text key={stroke.id} x={start.x} y={start.y} fill={stroke.color} fontSize="28" fontWeight="600" fontFamily="Arial, sans-serif">{stroke.text}</text>;
                 if (stroke.shape === "line") return <line key={stroke.id} x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke={stroke.color} strokeWidth={stroke.width ?? 5} strokeLinecap="round" vectorEffect="non-scaling-stroke" />;
                 if (stroke.shape === "rectangle") return <rect key={stroke.id} x={Math.min(start.x, end.x)} y={Math.min(start.y, end.y)} width={Math.abs(end.x - start.x)} height={Math.abs(end.y - start.y)} fill="none" stroke={stroke.color} strokeWidth={stroke.width ?? 5} vectorEffect="non-scaling-stroke" />;
-                if (stroke.shape === "ellipse") return <ellipse key={stroke.id} cx={(start.x + end.x) / 2} cy={(start.y + end.y) / 2} rx={Math.abs(end.x - start.x) / 2} ry={Math.abs(end.y - start.y) / 2} fill="none" stroke={stroke.color} strokeWidth="5" vectorEffect="non-scaling-stroke" />;
+                if (stroke.shape === "ellipse") return <ellipse key={stroke.id} cx={(start.x + end.x) / 2} cy={(start.y + end.y) / 2} rx={Math.abs(end.x - start.x) / 2} ry={Math.abs(end.y - start.y) / 2} fill="none" stroke={stroke.color} strokeWidth={stroke.width ?? 5} vectorEffect="non-scaling-stroke" />;
                 return <polyline key={stroke.id} points={stroke.points.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke={stroke.color} strokeWidth={stroke.width ?? 5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />;
               })}
               {draftStroke ? (() => {
                 const start = draftStroke[0] ?? { x: 0, y: 0 };
                 const end = draftStroke[draftStroke.length - 1] ?? start;
-                if (whiteboardShape === "line") return <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke={whiteboardColor} strokeWidth="5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />;
+                if (whiteboardShape === "line") return <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke={whiteboardColor} strokeWidth={whiteboardWidth} strokeLinecap="round" vectorEffect="non-scaling-stroke" />;
                 if (whiteboardShape === "rectangle") return <rect x={Math.min(start.x, end.x)} y={Math.min(start.y, end.y)} width={Math.abs(end.x - start.x)} height={Math.abs(end.y - start.y)} fill="none" stroke={whiteboardColor} strokeWidth="5" vectorEffect="non-scaling-stroke" />;
                 if (whiteboardShape === "ellipse") return <ellipse cx={(start.x + end.x) / 2} cy={(start.y + end.y) / 2} rx={Math.abs(end.x - start.x) / 2} ry={Math.abs(end.y - start.y) / 2} fill="none" stroke={whiteboardColor} strokeWidth="5" vectorEffect="non-scaling-stroke" />;
                 return <polyline points={draftStroke.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke={whiteboardColor} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />;
