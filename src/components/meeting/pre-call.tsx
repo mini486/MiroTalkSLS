@@ -62,7 +62,7 @@ export function PreCall({
   return (
     <div className="mt-prejoin">
       <form className="mt-prejoin-card" onSubmit={submit}>
-        <h1><img src="/mirotalk-sls-mark.png" alt="" className="mt-prejoin-logo" />MiroTalkSLS</h1>
+        <h1><img src="/mirotalk-sls-mark.png" alt="" className="mt-prejoin-logo" />MiroTalk<span className="mt-sls">SLS</span></h1>
         <p className="mt-room-code">{roomCode}</p>
         <div className="mt-init">
           <div className="mt-init-video">

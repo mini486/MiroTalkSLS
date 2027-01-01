@@ -10,7 +10,7 @@ export function Brand({ className }: { className?: string }) {
         className="h-9 w-9 rounded-lg object-contain"
       />
       <span className="font-display text-lg font-semibold tracking-tight text-foreground">
-        MiroTalk<span className="text-primary">SLS</span>
+        MiroTalk<span className="mt-sls">SLS</span>
       </span>
     </div>
   );

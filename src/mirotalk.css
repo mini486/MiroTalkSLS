@@ -2084,3 +2084,11 @@
 .mt-invite-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .mt-invite-actions > * { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 6px 8px; border-radius: 10px; background: #ffffff14; font-size: 13px; font-weight: 600; cursor: pointer; }
 .mt-invite-actions .is-primary { background: #2563eb; color: #fff; }
+
+/* "SLS" in the product name: diagonal deep-green gradient. */
+.mt-sls {
+  background: linear-gradient(135deg, #25a862 15%, #137a43 50%, #0b5730 85%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}

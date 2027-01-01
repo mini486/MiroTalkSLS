@@ -96,7 +96,7 @@ export function LandingPage() {
         <section className="mt-hero">
           <div>
             <h1>
-              MiroTalkSLS
+              MiroTalk<span className="mt-sls">SLS</span>
               <br />
               {t("Free browser based Real-time video calls.")}
               <br />
