@@ -40,6 +40,11 @@ export interface MeshPollVote {
   optionIndex: number;
 }
 
+export interface MeshSharedNotes {
+  content: string;
+  updatedAt: number;
+}
+
 export interface MeshReaction {
   messageId: string;
   peerId: string;
@@ -66,6 +71,7 @@ export interface WebTorrentMeshCallbacks {
   onReaction: (reaction: MeshReaction) => void;
   onPoll: (poll: MeshPoll) => void;
   onPollVote: (vote: MeshPollVote) => void;
+  onSharedNotes: (notes: MeshSharedNotes) => void;
   onFile: (file: MeshFileMessage) => void;
 }
 
@@ -195,6 +201,8 @@ export class WebTorrentMesh {
   private localVideoEnabled = false;
   private localScreenSharing = false;
   private localHandRaised = false;
+  private sharedNotesContent = "";
+  private sharedNotesUpdatedAt = 0;
   private readonly rtcConfig: WebRtcConfig;
   private readonly callbacks: WebTorrentMeshCallbacks;
   private readonly peerId = randomBytes(20);
@@ -236,6 +244,17 @@ export class WebTorrentMesh {
     this.announceTimer = setInterval(() => {
       void this.announceToConnectedTrackers();
     }, TRACKER_ANNOUNCE_INTERVAL);
+  }
+
+  setSharedNotes(content: string, updatedAt: number): void {
+    const normalized = content.slice(0, 10_000);
+    if (!Number.isFinite(updatedAt) || updatedAt < this.sharedNotesUpdatedAt) return;
+    this.sharedNotesContent = normalized;
+    this.sharedNotesUpdatedAt = updatedAt;
+    const message = JSON.stringify({ type: "shared-notes", content: normalized, updatedAt });
+    for (const peer of this.peers.values()) {
+      if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(message);
+    }
   }
 
   setHandRaised(raised: boolean): void {
@@ -639,7 +658,7 @@ export class WebTorrentMesh {
 
   private bindDataChannel(entry: PeerEntry, channel: RTCDataChannel): void {
     channel.onopen = () => {
-      channel.send(JSON.stringify({ type: "hello", peerId: toHex(this.peerId), name: this.displayName, avatar: this.profileAvatar, audioEnabled: this.localAudioEnabled, videoEnabled: this.localVideoEnabled, screenSharing: this.localScreenSharing, handRaised: this.localHandRaised }));
+      channel.send(JSON.stringify({ type: "hello", peerId: toHex(this.peerId), name: this.displayName, avatar: this.profileAvatar, audioEnabled: this.localAudioEnabled, videoEnabled: this.localVideoEnabled, screenSharing: this.localScreenSharing, handRaised: this.localHandRaised, sharedNotes: this.sharedNotesContent, sharedNotesUpdatedAt: this.sharedNotesUpdatedAt }));
       this.publishPeer(entry);
       this.callbacks.onStatus("Peer-to-peer data channel connected.");
     };
@@ -684,11 +703,25 @@ export class WebTorrentMesh {
         if (typeof data["videoEnabled"] === "boolean") entry.videoEnabled = data["videoEnabled"];
         if (typeof data["screenSharing"] === "boolean") entry.screenSharing = data["screenSharing"];
         if (typeof data["handRaised"] === "boolean") entry.handRaised = data["handRaised"];
+        const notesContent = data["sharedNotes"];
+        const notesUpdatedAt = data["sharedNotesUpdatedAt"];
+        if (typeof notesContent === "string" && notesContent.length <= 10_000 && typeof notesUpdatedAt === "number" && Number.isFinite(notesUpdatedAt) && notesUpdatedAt > this.sharedNotesUpdatedAt) {
+          this.sharedNotesContent = notesContent;
+          this.sharedNotesUpdatedAt = notesUpdatedAt;
+          this.callbacks.onSharedNotes({ content: notesContent, updatedAt: notesUpdatedAt });
+        }
         this.publishPeer(entry);
       } else if (data["type"] === "hand-status") {
         if (typeof data["handRaised"] !== "boolean") return;
         entry.handRaised = data["handRaised"];
         this.publishPeer(entry);
+      } else if (data["type"] === "shared-notes") {
+        const content = data["content"];
+        const updatedAt = data["updatedAt"];
+        if (typeof content !== "string" || content.length > 10_000 || typeof updatedAt !== "number" || !Number.isFinite(updatedAt) || updatedAt <= this.sharedNotesUpdatedAt) return;
+        this.sharedNotesContent = content;
+        this.sharedNotesUpdatedAt = updatedAt;
+        this.callbacks.onSharedNotes({ content, updatedAt });
       } else if (data["type"] === "media-status") {
         if (typeof data["audioEnabled"] !== "boolean" || typeof data["videoEnabled"] !== "boolean" || typeof data["screenSharing"] !== "boolean") return;
         entry.audioEnabled = data["audioEnabled"];
