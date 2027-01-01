@@ -270,6 +270,7 @@ export function ChatWindow(props: ChatWindowProps) {
   const [sidebarWidth, setSidebarWidth] = useState(() => readWidth("mt_sidebar_width", 300));
   const windowRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const whiteboardRef = useRef<SVGSVGElement>(null);
   const typingTimerRef = useRef<number | null>(null);
   const connected = peers.filter((peer) => peer.state === "connected");
   const activeDmPeer = connected.find((peer) => peer.id === activeDmPeerId);
@@ -358,6 +359,23 @@ export function ChatWindow(props: ChatWindowProps) {
     target.onpointerup = target.onpointercancel = () => {
       target.onpointermove = null;
     };
+  };
+
+  const exportWhiteboard = () => {
+    const svg = whiteboardRef.current;
+    if (!svg) return;
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    clone.setAttribute("width", "1600");
+    clone.setAttribute("height", "960");
+    const source = new XMLSerializer().serializeToString(clone);
+    const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `whiteboard-${new Date().toISOString().slice(0, 10)}.svg`;
+    link.click();
+    URL.revokeObjectURL(url);
   };
 
   const copyMessage = async (message: ChatMessage) => {
@@ -605,6 +623,7 @@ export function ChatWindow(props: ChatWindowProps) {
             <header className="mt-msger-header">
               <div><span className="mt-label">COLLABORATION</span><h3>共有ホワイトボード</h3></div>
               <div className="mt-whiteboard-header-actions">
+                <button type="button" onClick={exportWhiteboard} title="SVGで保存" aria-label="Export whiteboard"><Fa icon="download" /></button>
                 <button type="button" onClick={props.onUndoWhiteboard} title="最後の自分の描画を取り消す" aria-label="Undo last stroke"><Fa icon="rotate-left" /></button>
                 <button type="button" onClick={() => { if (window.confirm("ホワイトボードを全員分消去しますか？")) props.onClearWhiteboard(); }} title="ボードを消去" aria-label="Clear whiteboard"><Fa icon="trash" /></button>
                 <button type="button" className="mt-narrow-only" onClick={() => props.onViewChange("people")} aria-label="Show participants"><Fa icon="users" /></button>
@@ -616,7 +635,7 @@ export function ChatWindow(props: ChatWindowProps) {
                 <button type="button" key={color} className={cn("mt-whiteboard-color", whiteboardColor === color && "is-selected")} style={{ background: color }} onClick={() => setWhiteboardColor(color)} aria-label={`Pen color ${color}`} aria-pressed={whiteboardColor === color} />
               ))}
             </div>
-            <svg className="mt-whiteboard-canvas" viewBox="0 0 1000 600" preserveAspectRatio="none" onPointerDown={startWhiteboardDraw} onPointerMove={moveWhiteboardDraw} onPointerUp={finishWhiteboardDraw} onPointerCancel={() => setDraftStroke(null)} aria-label="Shared whiteboard drawing area">
+            <svg ref={whiteboardRef} className="mt-whiteboard-canvas" viewBox="0 0 1000 600" preserveAspectRatio="none" onPointerDown={startWhiteboardDraw} onPointerMove={moveWhiteboardDraw} onPointerUp={finishWhiteboardDraw} onPointerCancel={() => setDraftStroke(null)} aria-label="Shared whiteboard drawing area">
               <rect x="0" y="0" width="1000" height="600" fill="#111216" />
               {props.whiteboardStrokes.map((stroke) => (
                 <polyline key={stroke.id} points={stroke.points.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke={stroke.color} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
