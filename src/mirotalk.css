@@ -1799,3 +1799,11 @@
   font-size: 10px;
   letter-spacing: .02em;
 }
+
+
+.mt-dm-receipt {
+  margin-left: 6px;
+  color: #7dd3a9;
+  font-size: 9px;
+  white-space: nowrap;
+}

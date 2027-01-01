@@ -9,7 +9,7 @@ import {
 import { useLocalMedia, type LocalMediaController } from "@/hooks/use-local-media";
 import { createDefaultSettings, type AppSettings } from "@/lib/settings";
 import { normalizeRoomCode } from "@/lib/room-code";
-import { WebTorrentMesh, type MeshFileMessage, type MeshPeer, type MeshReaction, type MeshPoll, type MeshPollVote, type MeshSharedNotes } from "@/lib/signaling/webtorrent-mesh";
+import { WebTorrentMesh, type MeshFileMessage, type MeshPeer, type MeshReaction, type MeshPoll, type MeshPollVote, type MeshSharedNotes, type MeshMessageReceipt } from "@/lib/signaling/webtorrent-mesh";
 import { cn } from "@/lib/utils";
 import { ChatWindow, readWidth, type ChatMessage, type ChatPoll, type ChatView } from "./chat-window";
 import { currentDeviceId, deviceList } from "./device-select";
@@ -149,6 +149,9 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         onMessage: (message) => {
           setMessages((current) => [...current, { ...message, isRemote: true }]);
         },
+        onMessageReceipt: (receipt: MeshMessageReceipt) => {
+          setMessages((current) => current.map((message) => message.id === receipt.messageId ? { ...message, receiptStatus: receipt.status } : message));
+        },
         onReaction: (reaction: MeshReaction) => {
           setMessages((current) => current.map((message) => {
             if (message.id !== reaction.messageId) return message;
@@ -213,6 +216,15 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     }
   };
 
+  const markDmRead = (peerId: string, count: number) => {
+    const previous = dmReadCounts[peerId] ?? 0;
+    if (count > previous) {
+      const incoming = messages.filter((message) => message.directPeerId === peerId && message.isRemote).slice(previous, count);
+      incoming.forEach((message) => meshRef.current?.sendMessageReceipt(peerId, message.id, "read"));
+    }
+    setDmReadCounts((current) => current[peerId] === count ? current : { ...current, [peerId]: count });
+  };
+
   const sendTypingChange = (peerId: string, isTyping: boolean) => {
     meshRef.current?.sendTypingStatus(peerId, isTyping);
   };
@@ -225,7 +237,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
       sentAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       isRemote: false,
       ...(replyTo ? { replyTo } : {}),
-      ...(directPeerId ? { directPeerId } : {}),
+      ...(directPeerId ? { directPeerId, receiptStatus: "sent" as const } : {}),
     };
     setMessages((current) => [...current, message]);
     if (directPeerId) meshRef.current?.sendDirectMessage(directPeerId, body, message.id, replyTo);
@@ -475,7 +487,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           sharedNotes={sharedNotes.content}
           onSharedNotesChange={updateSharedNotes}
           dmReadCounts={dmReadCounts}
-          onMarkDmRead={(peerId, count) => setDmReadCounts((current) => current[peerId] === count ? current : { ...current, [peerId]: count })}
+          onMarkDmRead={markDmRead}
           media={media}
           peers={peers}
         />

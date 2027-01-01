@@ -42,6 +42,12 @@ export interface MeshPollVote {
   optionIndex: number;
 }
 
+export interface MeshMessageReceipt {
+  messageId: string;
+  peerId: string;
+  status: "delivered" | "read";
+}
+
 export interface MeshSharedNotes {
   content: string;
   updatedAt: number;
@@ -71,6 +77,7 @@ export interface WebTorrentMeshCallbacks {
   onPeer: (peer: MeshPeer) => void;
   onPeerLeft: (peerId: string) => void;
   onMessage: (message: MeshChatMessage) => void;
+  onMessageReceipt: (receipt: MeshMessageReceipt) => void;
   onReaction: (reaction: MeshReaction) => void;
   onPoll: (poll: MeshPoll) => void;
   onPollVote: (vote: MeshPollVote) => void;
@@ -369,6 +376,13 @@ export class WebTorrentMesh {
     for (const peer of this.peers.values()) {
       if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
     }
+  }
+
+  sendMessageReceipt(peerId: string, messageId: string, status: "delivered" | "read"): void {
+    if (!messageId || messageId.length > 128) return;
+    const peer = this.peers.get(peerId);
+    if (!peer?.channel || peer.channel.readyState !== "open" || peer.channel.bufferedAmount > MAX_DATA_CHANNEL_BUFFERED_AMOUNT) return;
+    peer.channel.send(JSON.stringify({ type: "message-receipt", messageId, status }));
   }
 
   sendTypingStatus(peerId: string, isTyping: boolean): void {
@@ -830,6 +844,14 @@ export class WebTorrentMesh {
           ...(direct === true ? { directPeerId: entry.id } : {}),
           sentAt: new Date(sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
         });
+        if (direct === true && entry.channel?.readyState === "open" && entry.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) {
+          entry.channel.send(JSON.stringify({ type: "message-receipt", messageId: id, status: "delivered" }));
+        }
+      } else if (data["type"] === "message-receipt") {
+        const messageId = data["messageId"];
+        const status = data["status"];
+        if (typeof messageId !== "string" || messageId.length === 0 || messageId.length > 128 || (status !== "delivered" && status !== "read")) return;
+        this.callbacks.onMessageReceipt({ messageId, peerId: entry.id, status });
       } else if (data["type"] === "poll") {
         const id = data["id"];
         const author = data["author"];
