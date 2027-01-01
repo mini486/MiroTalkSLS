@@ -1441,3 +1441,35 @@
 .mt-peer-quality.is-fair { color: #facc75; }
 .mt-peer-quality.is-poor { color: #fca5a5; }
 .mt-peer-quality.is-unknown { color: #a1a1aa; }
+
+
+/* Inline search bar for the room chat history. */
+.mt-chat-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 6px 12px;
+  border-bottom: 1px solid #ffffff18;
+  background: #202124;
+  color: #a1a1aa;
+}
+.mt-chat-search > input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #f4f4f5;
+  font-size: 12px;
+}
+.mt-chat-search > input::placeholder { color: #85858f; }
+.mt-chat-search > small { color: #a1a1aa; font-size: 10px; white-space: nowrap; }
+.mt-chat-search > button {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+}
+.mt-chat-search > button:hover { background: #ffffff14; color: #fff; }
