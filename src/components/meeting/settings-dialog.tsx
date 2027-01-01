@@ -121,10 +121,10 @@ export function SettingsDialog({
       };
       const selectedEndpoints = endpoints[draft.adapter];
       if (selectedEndpoints.length === 0) {
-        throw new Error("Add at least one endpoint for the selected adapter.");
+        throw new Error(t("Add at least one endpoint for the selected adapter."));
       }
       if (selectedEndpoints.some((endpoint) => !isWebSocketEndpoint(endpoint))) {
-        throw new Error("Every selected adapter endpoint must use ws:// or wss://.");
+        throw new Error(t("Every selected adapter endpoint must use ws:// or wss://."));
       }
       const iceServers = parseIceServers(draft.iceText);
       onSave({
@@ -166,7 +166,7 @@ export function SettingsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto border-border bg-card text-card-foreground">
         <DialogHeader>
-          <DialogTitle className="font-display text-xl">Meeting settings</DialogTitle>
+          <DialogTitle className="font-display text-xl">{t("Meeting settings")}</DialogTitle>
           <DialogDescription>
             Configuration stays in memory for this session. No SDP, ICE candidates, chat, media, or private keys are persisted.
           </DialogDescription>
@@ -175,9 +175,9 @@ export function SettingsDialog({
         <Tabs value={tab} onValueChange={(value) => setTab(value as SettingsTab)} className="mt-2">
           <TabsList className="grid h-11 w-full grid-cols-4 bg-secondary">
             <TabsTrigger value="language" className="data-[state=active]:bg-background">{t("Language")}</TabsTrigger>
-            <TabsTrigger value="signaling" className="data-[state=active]:bg-background">Signaling</TabsTrigger>
-            <TabsTrigger value="webrtc" className="data-[state=active]:bg-background">WebRTC</TabsTrigger>
-            <TabsTrigger value="diagnostics" className="data-[state=active]:bg-background">Diagnostics</TabsTrigger>
+            <TabsTrigger value="signaling" className="data-[state=active]:bg-background">{t("Signaling")}</TabsTrigger>
+            <TabsTrigger value="webrtc" className="data-[state=active]:bg-background">{t("WebRTC")}</TabsTrigger>
+            <TabsTrigger value="diagnostics" className="data-[state=active]:bg-background">{t("Diagnostics")}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="language" className="space-y-4 pt-4">
@@ -205,7 +205,7 @@ export function SettingsDialog({
               </p>
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium" htmlFor="signaling-adapter">Rendezvous adapter</label>
+              <label className="text-sm font-medium" htmlFor="signaling-adapter">{t("Rendezvous adapter")}</label>
               <Select
                 value={draft.adapter}
                 onValueChange={(value) => {
@@ -219,16 +219,16 @@ export function SettingsDialog({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="webtorrent">WebTorrent trackers</SelectItem>
-                  <SelectItem value="nostr" disabled>Nostr relays · planned</SelectItem>
-                  <SelectItem value="mqtt" disabled>MQTT over WebSocket · planned</SelectItem>
+                  <SelectItem value="webtorrent">{t("WebTorrent trackers")}</SelectItem>
+                  <SelectItem value="nostr" disabled>{t("Nostr relays · planned")}</SelectItem>
+                  <SelectItem value="mqtt" disabled>{t("MQTT over WebSocket · planned")}</SelectItem>
                 </SelectContent>
               </Select>
               <p className="text-xs leading-5 text-muted-foreground">{createSignalingAdapter(draft.adapter).description}</p>
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium" htmlFor="signaling-endpoints">
-                {signalingAdapterNames[draft.adapter]} endpoints
+                {signalingAdapterNames[draft.adapter]} {t("endpoints")}
               </label>
               <Textarea
                 id="signaling-endpoints"
@@ -245,12 +245,12 @@ export function SettingsDialog({
                 spellCheck={false}
                 placeholder="wss://example.org"
               />
-              <p className="text-xs text-muted-foreground">One WebSocket URL per line. Endpoints are not saved to Supabase.</p>
+              <p className="text-xs text-muted-foreground">{t("One WebSocket URL per line. Endpoints are not saved to Supabase.")}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" onClick={() => void probeEndpoints()} disabled={probing}>
                 {probing ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Activity className="h-4 w-4" />}
-                {probing ? "Probing endpoints…" : "Test WebSocket endpoints"}
+                {probing ? t("Probing endpoints…") : t("Test WebSocket endpoints")}
               </Button>
               <Button type="button" variant="ghost" onClick={reset}>
                 <RotateCcw className="h-4 w-4" />
@@ -282,14 +282,14 @@ export function SettingsDialog({
             <div className="flex items-start gap-3 rounded-xl border bg-secondary p-4">
               <ServerCog className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
               <div>
-                <p className="text-sm font-medium">WebRTC ICE configuration</p>
+                <p className="text-sm font-medium">{t("WebRTC ICE configuration")}</p>
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">
                   STUN can help with direct connectivity. Some NATs and firewalls require TURN; configured ICE servers are applied to new WebRTC peer connections in this meeting.
                 </p>
               </div>
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium" htmlFor="ice-servers">ICE servers (JSON)</label>
+              <label className="text-sm font-medium" htmlFor="ice-servers">{t("ICE servers (JSON)")}</label>
               <Textarea
                 id="ice-servers"
                 value={draft.iceText}
@@ -297,10 +297,10 @@ export function SettingsDialog({
                 className="min-h-56 bg-background font-mono text-xs leading-5"
                 spellCheck={false}
               />
-              <p className="text-xs leading-5 text-muted-foreground">Credentials entered here remain in memory and are never written to room metadata.</p>
+              <p className="text-xs leading-5 text-muted-foreground">{t("Credentials entered here remain in memory and are never written to room metadata.")}</p>
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium" htmlFor="ice-policy">ICE transport policy</label>
+              <label className="text-sm font-medium" htmlFor="ice-policy">{t("ICE transport policy")}</label>
               <Select
                 value={draft.iceTransportPolicy}
                 onValueChange={(value) => {
@@ -313,8 +313,8 @@ export function SettingsDialog({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All candidates (STUN and TURN)</SelectItem>
-                  <SelectItem value="relay">Relay only (requires TURN)</SelectItem>
+                  <SelectItem value="all">{t("All candidates (STUN and TURN)")}</SelectItem>
+                  <SelectItem value="relay">{t("Relay only (requires TURN)")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -322,36 +322,36 @@ export function SettingsDialog({
 
           <TabsContent value="diagnostics" className="space-y-4 pt-4">
             <div className="grid gap-3 sm:grid-cols-2">
-              <DiagnosticItem icon={Wifi} label="WebRTC API" value={browserDiagnostics.webRtc ? "Available" : "Unavailable"} ok={browserDiagnostics.webRtc} />
-              <DiagnosticItem icon={Activity} label="Media devices" value={browserDiagnostics.mediaDevices ? "Available" : "Unavailable"} ok={browserDiagnostics.mediaDevices} />
-              <DiagnosticItem icon={Globe2} label="WebSocket" value={browserDiagnostics.webSocket ? "Available" : "Unavailable"} ok={browserDiagnostics.webSocket} />
-              <DiagnosticItem icon={Database} label="Supabase metadata" value={browserDiagnostics.supabase ? "Environment configured" : "Not configured (optional)"} ok={browserDiagnostics.supabase} />
+              <DiagnosticItem t={t} icon={Wifi} label="WebRTC API" value={browserDiagnostics.webRtc ? t("Available") : t("Unavailable")} ok={browserDiagnostics.webRtc} />
+              <DiagnosticItem t={t} icon={Activity} label="Media devices" value={browserDiagnostics.mediaDevices ? t("Available") : t("Unavailable")} ok={browserDiagnostics.mediaDevices} />
+              <DiagnosticItem t={t} icon={Globe2} label="WebSocket" value={browserDiagnostics.webSocket ? t("Available") : t("Unavailable")} ok={browserDiagnostics.webSocket} />
+              <DiagnosticItem t={t} icon={Database} label="Supabase metadata" value={browserDiagnostics.supabase ? t("Environment configured") : t("Not configured (optional)")} ok={browserDiagnostics.supabase} />
             </div>
             <div className="rounded-xl border bg-background p-4">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-primary" />
-                <h3 className="text-sm font-medium">Current session</h3>
+                <h3 className="text-sm font-medium">{t("Current session")}</h3>
               </div>
               <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-                <div><dt className="text-xs text-muted-foreground">Room</dt><dd className="mt-1 font-mono text-xs">{roomCode}</dd></div>
-                <div><dt className="text-xs text-muted-foreground">Remote signaling</dt><dd className="mt-1">{settings.signaling.adapter === "webtorrent" ? "WebTorrent tracker mesh" : "Unavailable"}</dd></div>
-                <div><dt className="text-xs text-muted-foreground">Local media</dt><dd className="mt-1">{media.stream ? "Preview active" : "No active stream"}</dd></div>
-                <div><dt className="text-xs text-muted-foreground">Screen share</dt><dd className="mt-1">{media.isScreenSharing ? "Local preview active" : "Off"}</dd></div>
-                <div><dt className="text-xs text-muted-foreground">Configured ICE servers</dt><dd className="mt-1">{settings.webrtc.iceServers.length}</dd></div>
-                <div><dt className="text-xs text-muted-foreground">TURN configured</dt><dd className="mt-1">{hasTurnServer(settings.webrtc.iceServers) ? "Yes" : "No"}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">{t("Room")}</dt><dd className="mt-1 font-mono text-xs">{roomCode}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">{t("Remote signaling")}</dt><dd className="mt-1">{settings.signaling.adapter === "webtorrent" ? t("WebTorrent tracker mesh") : t("Unavailable")}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">{t("Local media")}</dt><dd className="mt-1">{media.stream ? t("Preview active") : t("No active stream")}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">{t("Screen share")}</dt><dd className="mt-1">{media.isScreenSharing ? t("Local preview active") : t("Off")}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">{t("Configured ICE servers")}</dt><dd className="mt-1">{settings.webrtc.iceServers.length}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">{t("TURN configured")}</dt><dd className="mt-1">{hasTurnServer(settings.webrtc.iceServers) ? t("Yes") : t("No")}</dd></div>
               </dl>
             </div>
             <div className="rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm leading-6 text-muted-foreground">
-              <p className="font-medium text-warning">Connectivity limitation</p>
-              <p className="mt-1">Direct WebRTC connectivity can fail behind some NATs or firewalls. A working TURN server may be required. This browser build does not guarantee that a peer can be reached on every network. Public trackers may be unavailable, and symmetric NATs/firewalls can prevent direct ICE connectivity.</p>
+              <p className="font-medium text-warning">{t("Connectivity limitation")}</p>
+              <p className="mt-1">{t("Direct WebRTC connectivity can fail behind some NATs or firewalls. A working TURN server may be required. This browser build does not guarantee that a peer can be reached on every network. Public trackers may be unavailable, and symmetric NATs/firewalls can prevent direct ICE connectivity.")}</p>
             </div>
           </TabsContent>
         </Tabs>
 
         {error ? <p className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive" role="alert">{error}</p> : null}
         <DialogFooter className="mt-2">
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button type="button" onClick={save}>Save settings</Button>
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>{t("Cancel")}</Button>
+          <Button type="button" onClick={save}>{t("Save settings")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -359,11 +359,13 @@ export function SettingsDialog({
 }
 
 function DiagnosticItem({
+  t,
   icon: Icon,
   label,
   value,
   ok,
 }: {
+  t: (text: string) => string;
   icon: typeof Wifi;
   label: string;
   value: string;
@@ -373,7 +375,7 @@ function DiagnosticItem({
     <div className="flex items-center gap-3 rounded-xl border bg-background p-3">
       <Icon className={ok ? "h-4 w-4 text-primary" : "h-4 w-4 text-warning"} />
       <div>
-        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="text-xs text-muted-foreground">{t(label)}</p>
         <p className="mt-1 text-sm font-medium">{value}</p>
       </div>
     </div>
