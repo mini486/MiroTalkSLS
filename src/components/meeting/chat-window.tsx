@@ -33,6 +33,7 @@ export interface ChatMessage {
   replyTo?: { author: string; body: string };
   poll?: ChatPoll;
   directPeerId?: string;
+  peerId?: string;
   receiptStatus?: "sent" | "delivered" | "read";
   isPinned?: boolean;
   editedAt?: string;
