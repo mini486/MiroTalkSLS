@@ -84,6 +84,7 @@ export interface MeshWhiteboardStroke {
   text?: string;
   shape?: "freehand" | "line" | "rectangle" | "ellipse";
   width?: number;
+  fill?: boolean;
 }
 
 export interface MeshSharedNotes {
@@ -240,8 +241,9 @@ function parseWhiteboardStroke(value: unknown): MeshWhiteboardStroke | null {
   const hasText = typeof text === "string";
   const shape = record["shape"];
   const width = record["width"];
+  const fill = record["fill"];
   const validShape = shape === undefined || shape === "freehand" || shape === "line" || shape === "rectangle" || shape === "ellipse";
-  if (typeof id !== "string" || id.length === 0 || id.length > 128 || typeof peerId !== "string" || peerId.length > 64 || typeof color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(color) || !Array.isArray(points) || points.length < (hasText ? 1 : 2) || points.length > 120 || (text !== undefined && (!hasText || text.trim().length === 0 || text.length > 200)) || !validShape || (width !== undefined && (typeof width !== "number" || !Number.isFinite(width) || width < 1 || width > 16))) return null;
+  if (typeof id !== "string" || id.length === 0 || id.length > 128 || typeof peerId !== "string" || peerId.length > 64 || typeof color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(color) || !Array.isArray(points) || points.length < (hasText ? 1 : 2) || points.length > 120 || (text !== undefined && (!hasText || text.trim().length === 0 || text.length > 200)) || !validShape || (width !== undefined && (typeof width !== "number" || !Number.isFinite(width) || width < 1 || width > 16)) || (fill !== undefined && typeof fill !== "boolean")) return null;
   const normalized: MeshWhiteboardPoint[] = [];
   for (const item of points) {
     if (typeof item !== "object" || item === null || Array.isArray(item)) return null;
@@ -251,7 +253,7 @@ function parseWhiteboardStroke(value: unknown): MeshWhiteboardStroke | null {
     if (typeof x !== "number" || !Number.isFinite(x) || x < 0 || x > 1000 || typeof y !== "number" || !Number.isFinite(y) || y < 0 || y > 600) return null;
     normalized.push({ x, y });
   }
-  return { id, peerId, color, points: normalized, ...(hasText ? { text: text.trim() } : {}), ...(shape !== undefined ? { shape: shape as NonNullable<MeshWhiteboardStroke["shape"]> } : {}), ...(typeof width === "number" ? { width } : {}) };
+  return { id, peerId, color, points: normalized, ...(hasText ? { text: text.trim() } : {}), ...(shape !== undefined ? { shape: shape as NonNullable<MeshWhiteboardStroke["shape"]> } : {}), ...(typeof width === "number" ? { width } : {}), ...(typeof fill === "boolean" ? { fill } : {}) };
 }
 
 function safeJson(value: unknown): Record<string, unknown> | null {
@@ -329,13 +331,13 @@ export class WebTorrentMesh {
     }, TRACKER_ANNOUNCE_INTERVAL);
   }
 
-  sendWhiteboardStroke(color: string, points: MeshWhiteboardPoint[], shape: "freehand" | "line" | "rectangle" | "ellipse" = "freehand", width = 5): MeshWhiteboardStroke | null {
+  sendWhiteboardStroke(color: string, points: MeshWhiteboardPoint[], shape: "freehand" | "line" | "rectangle" | "ellipse" = "freehand", width = 5, fill = false): MeshWhiteboardStroke | null {
     if (!/^#[0-9a-fA-F]{6}$/.test(color) || points.length < 2) return null;
     const normalizedPoints = points.slice(0, 120).map((point) => ({
       x: Math.max(0, Math.min(1000, Math.round(point.x))),
       y: Math.max(0, Math.min(600, Math.round(point.y))),
     }));
-    const stroke: MeshWhiteboardStroke = { id: crypto.randomUUID(), peerId: toHex(this.peerId), color, points: normalizedPoints, shape, width: Math.max(1, Math.min(16, Math.round(width))) };
+    const stroke: MeshWhiteboardStroke = { id: crypto.randomUUID(), peerId: toHex(this.peerId), color, points: normalizedPoints, shape, width: Math.max(1, Math.min(16, Math.round(width))), fill };
     this.whiteboardStrokes = [...this.whiteboardStrokes, stroke].slice(-30);
     const encoded = JSON.stringify({ type: "whiteboard-stroke", stroke });
     for (const peer of this.peers.values()) {
