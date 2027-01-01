@@ -198,11 +198,11 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   };
 
   const reactToMessage = (messageId: string, emoji: string) => {
-    let nextEmoji: string | null = emoji;
-    setMessages((current) => current.map((message) => {
+    const current = messages.find((message) => message.id === messageId);
+    const existing = current?.reactions?.find((reaction) => reaction.peerId === "local");
+    const nextEmoji = existing?.emoji === emoji ? null : emoji;
+    setMessages((items) => items.map((message) => {
       if (message.id !== messageId) return message;
-      const existing = message.reactions?.find((reaction) => reaction.peerId === "local");
-      if (existing?.emoji === emoji) nextEmoji = null;
       const reactions = (message.reactions ?? []).filter((reaction) => reaction.peerId !== "local");
       if (nextEmoji) reactions.push({ emoji: nextEmoji, peerId: "local", author: displayName.trim() || "You" });
       return { ...message, reactions };
