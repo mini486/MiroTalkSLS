@@ -76,6 +76,18 @@ const translations: Record<string, string> = {
   "Chat message": "チャットメッセージ",
   "Emoji": "絵文字",
   "Send message": "メッセージを送信",
+  "Meeting controls": "ミーティング操作",
+  "Toggle microphone": "マイクを切り替え",
+  "Toggle camera": "カメラを切り替え",
+  "Toggle screen sharing": "画面共有を切り替え",
+  "Toggle chat": "チャットを切り替え",
+  "Settings": "設定",
+  "Leave meeting": "ミーティングを退出",
+  "Invite link copied": "招待リンクをコピーしました",
+  "Copy invite link": "招待リンクをコピー",
+  "Copied": "コピー済み",
+  "Invite": "招待",
+  "participants": "人が参加中",
 };
 
 interface LanguageContextValue {
