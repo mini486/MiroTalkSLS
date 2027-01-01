@@ -131,7 +131,7 @@ function MessageContent({ body }: { body: string }) {
   } | null>(null);
 
   const trimmed = body.trim();
-  const candidate = /^https?:\\/\\/\\S+$/i.test(trimmed) ? trimmed.replace(/[),.!?]+$/, "") : "";
+  const candidate = /^https?:\/\/\S+$/i.test(trimmed) ? trimmed.replace(/[),.!?]+$/, "") : "";
   let parsed: URL | null = null;
   try {
     if (candidate) parsed = new URL(candidate);
@@ -139,7 +139,7 @@ function MessageContent({ body }: { body: string }) {
     parsed = null;
   }
   const url = parsed && (parsed.protocol === "https:" || parsed.protocol === "http:") ? parsed.href : "";
-  const isImage = Boolean(url && /\\.(?:png|jpe?g|gif|webp|avif|bmp)(?:$)/i.test(parsed?.pathname ?? ""));
+  const isImage = Boolean(url && /\.(?:png|jpe?g|gif|webp|avif|bmp)(?:$)/i.test(parsed?.pathname ?? ""));
 
   useEffect(() => {
     if (!url || isImage) {
@@ -176,7 +176,7 @@ function MessageContent({ body }: { body: string }) {
     );
   }
 
-  const hostname = parsed?.hostname.replace(/^www\\./, "") ?? url;
+  const hostname = parsed?.hostname.replace(/^www\./, "") ?? url;
   return (
     <a className="mt-link-preview" href={url} target="_blank" rel="noopener noreferrer">
       {preview?.image ? <img className="mt-link-preview-image" src={preview.image} alt="" loading="lazy" /> : null}
