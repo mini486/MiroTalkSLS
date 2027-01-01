@@ -156,7 +156,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           setMessages((current) => current.map((message) => ({ ...message, isPinned: event.pinned && message.id === event.messageId })));
         },
         onMessageEdit: (edit: MeshMessageEdit) => {
-          setMessages((current) => current.map((message) => message.id === edit.messageId && (!message.directPeerId || message.directPeerId === edit.directPeerId) ? { ...message, body: edit.body, editedAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) } : message));
+          setMessages((current) => current.map((message) => message.id === edit.messageId && message.isRemote && message.peerId === edit.peerId && (!message.directPeerId || message.directPeerId === edit.directPeerId) ? { ...message, body: edit.body, editedAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) } : message));
         },
         onReaction: (reaction: MeshReaction) => {
           setMessages((current) => current.map((message) => {
