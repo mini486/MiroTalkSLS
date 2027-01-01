@@ -34,6 +34,7 @@ export interface ChatMessage {
   poll?: ChatPoll;
   directPeerId?: string;
   receiptStatus?: "sent" | "delivered" | "read";
+  isPinned?: boolean;
 }
 
 export type ChatView = "chat" | "people" | "notes";
@@ -53,6 +54,7 @@ interface ChatWindowProps {
   onSend: (body: string, replyTo?: { author: string; body: string }, directPeerId?: string) => void;
   onTypingChange: (peerId: string, isTyping: boolean) => void;
   onReact: (messageId: string, emoji: string, directPeerId?: string) => void;
+  onPin: (messageId: string, pinned: boolean) => void;
   onCreatePoll: (question: string, options: string[]) => void;
   onVotePoll: (pollId: string, optionIndex: number) => void;
   onSendGif: (url: string, title: string, directPeerId?: string) => void;
@@ -268,6 +270,7 @@ export function ChatWindow(props: ChatWindowProps) {
     props.onMarkDmRead(activeDmPeerId, count);
   }, [activeDmPeerId, messages, props.onMarkDmRead, view]);
 
+  const pinnedMessage = messages.find((message) => message.isPinned && !message.directPeerId);
   const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
   const filteredMessages = normalizedSearch
     ? threadMessages.filter((message) => [message.author, message.body, message.attachmentName ?? ""].some((value) => value.toLocaleLowerCase().includes(normalizedSearch)))
@@ -653,6 +656,13 @@ export function ChatWindow(props: ChatWindowProps) {
             <button type="button" onClick={() => { setSearchOpen(false); setSearchQuery(""); }} aria-label="Close search"><Fa icon="xmark" /></button>
           </div>
         ) : null}
+        {!activeDmPeerId && pinnedMessage ? (
+          <div className="mt-pinned-banner">
+            <Fa icon="thumbtack" />
+            <div><strong>固定メッセージ</strong><span>{pinnedMessage.body || pinnedMessage.attachmentName || "添付コンテンツ"}</span></div>
+            <button type="button" onClick={() => props.onPin(pinnedMessage.id, false)} aria-label="Unpin message" title="固定を解除"><Fa icon="xmark" /></button>
+          </div>
+        ) : null}
         <div ref={listRef} className="mt-messages" aria-live="polite">
           {threadMessages.length === 0 ? (
             <div className="mt-empty">
@@ -676,6 +686,7 @@ export function ChatWindow(props: ChatWindowProps) {
                     <button type="button" className="mt-copy-message" onClick={() => void copyMessage(message)} aria-label="Copy message" title="コピー">
                       <Fa icon={copiedMessageId === message.id ? "check" : "copy"} />
                     </button>
+                    {!message.directPeerId ? <button type="button" className={cn("mt-pin-message", message.isPinned && "is-pinned")} onClick={() => props.onPin(message.id, !message.isPinned)} aria-label={message.isPinned ? "Unpin message" : "Pin message"} title={message.isPinned ? "固定を解除" : "メッセージを固定"}><Fa icon="thumbtack" /></button> : null}
                     <button type="button" className="mt-reply-button" onClick={() => setReplyingTo({ author: message.author, body: message.body || message.attachmentName || "メディア" })} aria-label={`Reply to ${message.author}`} title="返信">
                       <Fa icon="reply" />
                     </button>

@@ -42,6 +42,12 @@ export interface MeshPollVote {
   optionIndex: number;
 }
 
+export interface MeshPinEvent {
+  messageId: string;
+  pinned: boolean;
+  peerId: string;
+}
+
 export interface MeshMessageReceipt {
   messageId: string;
   peerId: string;
@@ -78,6 +84,7 @@ export interface WebTorrentMeshCallbacks {
   onPeerLeft: (peerId: string) => void;
   onMessage: (message: MeshChatMessage) => void;
   onMessageReceipt: (receipt: MeshMessageReceipt) => void;
+  onPin: (event: MeshPinEvent) => void;
   onReaction: (reaction: MeshReaction) => void;
   onPoll: (poll: MeshPoll) => void;
   onPollVote: (vote: MeshPollVote) => void;
@@ -373,6 +380,14 @@ export class WebTorrentMesh {
       if (peer?.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
       return;
     }
+    for (const peer of this.peers.values()) {
+      if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
+    }
+  }
+
+  sendPin(messageId: string, pinned: boolean): void {
+    if (!messageId || messageId.length > 128) return;
+    const encoded = JSON.stringify({ type: "pin", messageId, pinned });
     for (const peer of this.peers.values()) {
       if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
     }
@@ -847,6 +862,11 @@ export class WebTorrentMesh {
         if (direct === true && entry.channel?.readyState === "open" && entry.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) {
           entry.channel.send(JSON.stringify({ type: "message-receipt", messageId: id, status: "delivered" }));
         }
+      } else if (data["type"] === "pin") {
+        const messageId = data["messageId"];
+        const pinned = data["pinned"];
+        if (typeof messageId !== "string" || messageId.length === 0 || messageId.length > 128 || typeof pinned !== "boolean") return;
+        this.callbacks.onPin({ messageId, pinned, peerId: entry.id });
       } else if (data["type"] === "message-receipt") {
         const messageId = data["messageId"];
         const status = data["status"];
