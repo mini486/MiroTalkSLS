@@ -213,6 +213,10 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     }
   };
 
+  const sendTypingChange = (peerId: string, isTyping: boolean) => {
+    meshRef.current?.sendTypingStatus(peerId, isTyping);
+  };
+
   const sendMessage = (body: string, replyTo?: { author: string; body: string }, directPeerId?: string) => {
     const message: ChatMessage = {
       id: crypto.randomUUID(),
@@ -453,6 +457,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           inviteLabel={inviteLabel}
           messages={messages}
           onSend={sendMessage}
+          onTypingChange={sendTypingChange}
           onReact={reactToMessage}
           onCreatePoll={createPoll}
           onVotePoll={votePoll}
