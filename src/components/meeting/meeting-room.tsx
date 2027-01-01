@@ -17,7 +17,6 @@ import { Fa } from "./fa";
 import { PreCall } from "./pre-call";
 import { SettingsDialog, type SettingsTab } from "./settings-dialog";
 import { VideoGrid } from "./video-grid";
-import { GeminiAssistant } from "./gemini-assistant";
 import { useLanguage } from "@/lib/language";
 
 function DeviceMenu({ media, kind }: { media: LocalMediaController; kind: "audio" | "video" }) {
@@ -74,7 +73,6 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   const [peers, setPeers] = useState<MeshPeer[]>([]);
   const [signalingStatus, setSignalingStatus] = useState("Not connected");
   const [copied, setCopied] = useState(false);
-  const [assistantOpen, setAssistantOpen] = useState(false);
   const meshRef = useRef<WebTorrentMesh | null>(null);
 
   const streamRef = useRef(media.stream);
@@ -325,8 +323,6 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         </button>
       </nav>
 
-      {assistantOpen ? <GeminiAssistant onClose={() => setAssistantOpen(false)} /> : null}
-
       {panelOpen ? (
         <ChatWindow
           view={view}
@@ -337,7 +333,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           onDockWidthChange={setDockWidth}
           onClose={() => setPanelOpen(false)}
           onInvite={() => void copyInvite()}
-          onGeminiClick={() => setAssistantOpen(true)}
+          onGeminiClick={() => { setPanelOpen(true); setView("chat"); }}
           inviteLabel={inviteLabel}
           messages={messages}
           onSend={sendMessage}
