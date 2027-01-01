@@ -102,8 +102,7 @@ export function LandingPage() {
               {t("Simple, Secure, Fast.")}
             </h1>
             <p>
-              Start your next video call with a single click. No download, plug-in, or login is
-              required. Just get straight to talking, messaging, and sharing your screen.
+              {t("Start your next video call with a single click. No download, plug-in, or login is required. Just get straight to talking, messaging, and sharing your screen.")}
             </p>
           </div>
           <div className="mt-figure" aria-hidden="true">
@@ -169,9 +168,7 @@ export function LandingPage() {
         <section id="about" className="mt-section">
           <h2>{t("About")}</h2>
           <p>
-            MiroTalkSLS is a serverless-signaling take on the MiroTalk experience: browsers meet
-            through public WebTorrent trackers and then talk peer to peer. It is an independent
-            project and not an official MiroTalk service.
+            {t("MiroTalkSLS is a serverless-signaling take on the MiroTalk experience: browsers meet through public WebTorrent trackers and then talk peer to peer. It is an independent project and not an official MiroTalk service.")}
           </p>
         </section>
 
