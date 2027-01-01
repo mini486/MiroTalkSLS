@@ -232,12 +232,15 @@ export class WebTorrentMesh {
     for (const peer of this.peers.values()) if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
   }
 
-  async sendFile(file: File): Promise<void> {
+  async sendFile(file: File, onProgress?: (percent: number) => void): Promise<void> {
     if (file.size <= 0 || file.size > MAX_SHARED_FILE_SIZE) throw new Error("Files must be 2 MB or smaller.");
     const bytes = new Uint8Array(await file.arrayBuffer());
     const id = crypto.randomUUID();
     const totalChunks = Math.ceil(bytes.length / FILE_CHUNK_BYTES);
-    for (const peer of this.peers.values()) {
+    const targets = [...this.peers.values()].filter((peer) => peer.channel?.readyState === "open");
+    onProgress?.(0);
+    if (targets.length === 0) { onProgress?.(100); return; }
+    for (const [peerIndex, peer] of targets.entries()) {
       const channel = peer.channel;
       if (!channel || channel.readyState !== "open") continue;
       const send = async (payload: Record<string, unknown>) => {
@@ -266,7 +269,7 @@ export class WebTorrentMesh {
     if (!normalizedBody) return;
     const message = {
       type: "chat",
-      id: crypto.randomUUID(),
+      id: messageId,
       peerId: toHex(this.peerId),
       author: this.displayName,
       body: normalizedBody,
