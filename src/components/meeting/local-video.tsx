@@ -17,6 +17,7 @@ interface LocalVideoProps {
   connectionQuality?: "good" | "fair" | "poor" | "unknown";
   rttMs?: number;
   handRaised?: boolean;
+  screenSharing?: boolean;
   onTogglePin?: (() => void) | undefined;
   className?: string;
 }
@@ -35,6 +36,7 @@ export function LocalVideo({
   connectionQuality,
   rttMs,
   handRaised = false,
+  screenSharing = false,
   onTogglePin,
   className,
 }: LocalVideoProps) {
@@ -112,6 +114,7 @@ export function LocalVideo({
         </span>
       ) : null}
       {handRaised ? <span className="mt-hand-raised" title="Raised hand" aria-label="Raised hand">✋</span> : null}
+      {screenSharing ? <span className="mt-share-badge"><Fa icon="desktop" /> 画面共有</span> : null}
       {micOff ? (
         <span className="mt-badge" title="Microphone off">
           <Fa icon="microphone-slash" />
