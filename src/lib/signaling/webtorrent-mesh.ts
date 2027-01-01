@@ -6,6 +6,8 @@ export interface MeshPeer {
   avatar?: string | null;
   stream: MediaStream | null;
   state: RTCPeerConnectionState;
+  quality?: "good" | "fair" | "poor" | "unknown";
+  rttMs?: number;
 }
 
 export interface MeshChatMessage {
@@ -57,6 +59,7 @@ interface PeerEntry {
   chatMessagesInWindow: number;
   seenMessageIds: Set<string>;
   incomingFiles: Map<string, { name: string; type: string; size: number; totalChunks: number; chunks: Map<number, Uint8Array>; received: number; startedAt: number }>;
+  qualityTimer: ReturnType<typeof setInterval>;
 }
 
 const TRACKER_ANNOUNCE_INTERVAL = 30_000;
@@ -529,6 +532,7 @@ export class WebTorrentMesh {
       chatMessagesInWindow: 0,
       seenMessageIds: new Set<string>(),
       incomingFiles: new Map(),
+      qualityTimer: setInterval(() => this.publishPeer(entry), 3_000),
     };
     this.localStream?.getTracks().forEach((track) => pc.addTrack(track, this.localStream as MediaStream));
     pc.ontrack = (event) => {
@@ -652,15 +656,51 @@ export class WebTorrentMesh {
   }
 
   private publishPeer(entry: PeerEntry): void {
-    if (this.peers.get(entry.id) === entry) {
+    if (this.peers.get(entry.id) !== entry) return;
+    const publish = (quality: MeshPeer["quality"] = "unknown", rttMs?: number) => {
+      if (this.peers.get(entry.id) !== entry) return;
       this.callbacks.onPeer({
         id: entry.id,
         name: entry.name,
         avatar: entry.avatar,
         stream: entry.stream.getTracks().length > 0 ? entry.stream : null,
         state: entry.pc.connectionState,
+        quality,
+        ...(rttMs !== undefined ? { rttMs } : {}),
       });
-    }
+    };
+    void entry.pc.getStats().then((stats) => {
+      let rttMs: number | undefined;
+      let received = 0;
+      let lost = 0;
+      stats.forEach((raw) => {
+        const report = raw as RTCStats & Record<string, unknown>;
+        if (
+          report.type === "candidate-pair" &&
+          report.state === "succeeded" &&
+          report.nominated === true &&
+          typeof report.currentRoundTripTime === "number"
+        ) {
+          rttMs = Math.round(report.currentRoundTripTime * 1000);
+        }
+        if (
+          report.type === "inbound-rtp" &&
+          (report.kind === "audio" || report.kind === "video" || report.mediaType === "audio" || report.mediaType === "video")
+        ) {
+          if (typeof report.packetsReceived === "number") received += report.packetsReceived;
+          if (typeof report.packetsLost === "number") lost += Math.max(0, report.packetsLost);
+        }
+      });
+      const lossPercent = received + lost > 0 ? (lost / (received + lost)) * 100 : 0;
+      const quality: MeshPeer["quality"] = rttMs === undefined
+        ? "unknown"
+        : rttMs > 350 || lossPercent > 8
+          ? "poor"
+          : rttMs > 180 || lossPercent > 3
+            ? "fair"
+            : "good";
+      publish(quality, rttMs);
+    }).catch(() => publish("unknown"));
   }
 
   private removeEntry(entry: PeerEntry): void {
@@ -671,6 +711,7 @@ export class WebTorrentMesh {
     const entry = this.peers.get(id);
     if (!entry) return;
     this.peers.delete(id);
+    clearInterval(entry.qualityTimer);
     try {
       entry.channel?.close();
       entry.pc.close();
