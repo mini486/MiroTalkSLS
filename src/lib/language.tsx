@@ -118,6 +118,8 @@ const translations: Record<string, string> = {
   "Low bandwidth mode": "低帯域モード",
   "Low bandwidth mode reduces camera resolution and frame rate to help on slower connections.": "低速な回線でも安定しやすいよう、カメラの解像度とフレームレートを下げます。",
   "Use 360p at 15 fps when supported.": "対応ブラウザでは360p・15fpsで送信します。",
+  "Auto-focus active speaker": "発言者を自動フォーカス",
+  "Automatically focus the video tile of the person speaking.": "話している人の映像タイルを自動的にフォーカスします。",
   "Microphone audio processing": "マイク音声の処理",
   "Toggle browser-native audio processing. Unsupported browsers may ignore these settings.": "ブラウザ標準の音声処理を切り替えます。対応していないブラウザでは設定が反映されない場合があります。",
   "Noise suppression": "ノイズ抑制",
