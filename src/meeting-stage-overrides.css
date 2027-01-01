@@ -195,3 +195,25 @@
 .mt-quality-badge.is-good { color: #a7f3d0; }
 .mt-quality-badge.is-fair { color: #fde68a; }
 .mt-quality-badge.is-poor { color: #fecaca; }
+
+
+/* Raised-hand indicator on a participant's video tile. */
+.mt-hand-raised {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 50%;
+  background: rgb(20 22 26 / 86%);
+  font-size: 19px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 30%);
+}
+.mt-hand-raised-inline {
+  color: #facc75;
+  font-size: 14px;
+}
