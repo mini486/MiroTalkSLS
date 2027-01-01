@@ -8,6 +8,9 @@ export interface MeshPeer {
   state: RTCPeerConnectionState;
   quality?: "good" | "fair" | "poor" | "unknown";
   rttMs?: number;
+  audioEnabled?: boolean;
+  videoEnabled?: boolean;
+  screenSharing?: boolean;
 }
 
 export interface MeshChatMessage {
@@ -72,6 +75,9 @@ interface PeerEntry {
   name: string;
   avatar: string | null;
   stream: MediaStream;
+  audioEnabled: boolean;
+  videoEnabled: boolean;
+  screenSharing: boolean;
   announcedOfferId?: string;
   answeredRemoteOffer?: boolean;
   chatWindowStartedAt: number;
@@ -183,6 +189,9 @@ export class WebTorrentMesh {
   private readonly displayName: string;
   private profileAvatar: string | null;
   private localStream: MediaStream | null;
+  private localAudioEnabled = false;
+  private localVideoEnabled = false;
+  private localScreenSharing = false;
   private readonly rtcConfig: WebRtcConfig;
   private readonly callbacks: WebTorrentMeshCallbacks;
   private readonly peerId = randomBytes(20);
@@ -208,6 +217,8 @@ export class WebTorrentMesh {
     this.displayName = options.displayName.trim().slice(0, 48) || "Guest";
     this.profileAvatar = options.profileAvatar ?? null;
     this.localStream = options.localStream;
+    this.localAudioEnabled = options.localStream?.getAudioTracks().some((track) => track.enabled) ?? false;
+    this.localVideoEnabled = options.localStream?.getVideoTracks().some((track) => track.enabled) ?? false;
     this.rtcConfig = options.rtcConfig;
     this.callbacks = options.callbacks;
   }
@@ -222,6 +233,16 @@ export class WebTorrentMesh {
     this.announceTimer = setInterval(() => {
       void this.announceToConnectedTrackers();
     }, TRACKER_ANNOUNCE_INTERVAL);
+  }
+
+  setMediaStatus(audioEnabled: boolean, videoEnabled: boolean, screenSharing: boolean): void {
+    this.localAudioEnabled = audioEnabled;
+    this.localVideoEnabled = videoEnabled;
+    this.localScreenSharing = screenSharing;
+    const message = JSON.stringify({ type: "media-status", audioEnabled, videoEnabled, screenSharing });
+    for (const peer of this.peers.values()) {
+      if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(message);
+    }
   }
 
   setProfileAvatar(avatar: string | null): void {
@@ -574,6 +595,9 @@ export class WebTorrentMesh {
       name: "Connecting peer",
       avatar: null,
       stream: new MediaStream(),
+      audioEnabled: false,
+      videoEnabled: false,
+      screenSharing: false,
       chatWindowStartedAt: Date.now(),
       chatMessagesInWindow: 0,
       seenMessageIds: new Set<string>(),
@@ -603,7 +627,7 @@ export class WebTorrentMesh {
 
   private bindDataChannel(entry: PeerEntry, channel: RTCDataChannel): void {
     channel.onopen = () => {
-      channel.send(JSON.stringify({ type: "hello", peerId: toHex(this.peerId), name: this.displayName, avatar: this.profileAvatar }));
+      channel.send(JSON.stringify({ type: "hello", peerId: toHex(this.peerId), name: this.displayName, avatar: this.profileAvatar, audioEnabled: this.localAudioEnabled, videoEnabled: this.localVideoEnabled, screenSharing: this.localScreenSharing }));
       this.publishPeer(entry);
       this.callbacks.onStatus("Peer-to-peer data channel connected.");
     };
@@ -644,6 +668,15 @@ export class WebTorrentMesh {
         if (typeof data["name"] === "string") entry.name = data["name"].trim().slice(0, 48) || "Guest";
         const avatar = data["avatar"];
         if (typeof avatar === "string" && avatar.length <= 180_000 && avatar.startsWith("data:image/")) entry.avatar = avatar;
+        if (typeof data["audioEnabled"] === "boolean") entry.audioEnabled = data["audioEnabled"];
+        if (typeof data["videoEnabled"] === "boolean") entry.videoEnabled = data["videoEnabled"];
+        if (typeof data["screenSharing"] === "boolean") entry.screenSharing = data["screenSharing"];
+        this.publishPeer(entry);
+      } else if (data["type"] === "media-status") {
+        if (typeof data["audioEnabled"] !== "boolean" || typeof data["videoEnabled"] !== "boolean" || typeof data["screenSharing"] !== "boolean") return;
+        entry.audioEnabled = data["audioEnabled"];
+        entry.videoEnabled = data["videoEnabled"];
+        entry.screenSharing = data["screenSharing"];
         this.publishPeer(entry);
       } else if (data["type"] === "profile") {
         const avatar = data["avatar"];
@@ -741,6 +774,9 @@ export class WebTorrentMesh {
         state: entry.pc.connectionState,
         quality,
         ...(rttMs !== undefined ? { rttMs } : {}),
+        audioEnabled: entry.audioEnabled,
+        videoEnabled: entry.videoEnabled,
+        screenSharing: entry.screenSharing,
       });
     };
     void entry.pc.getStats().then((stats) => {
