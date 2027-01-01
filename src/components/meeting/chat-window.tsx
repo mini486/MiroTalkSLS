@@ -298,6 +298,8 @@ export function ChatWindow(props: ChatWindowProps) {
       mic: Boolean(media.stream) && media.audioEnabled,
       cam: Boolean(media.stream) && (media.videoEnabled || media.isScreenSharing),
       local: true,
+      quality: undefined,
+      rttMs: undefined,
     },
     ...connected.map((peer) => ({
       id: peer.id,
@@ -306,6 +308,8 @@ export function ChatWindow(props: ChatWindowProps) {
       mic: true,
       cam: true,
       local: false,
+      quality: peer.quality,
+      rttMs: peer.rttMs,
     })),
   ].filter((person) => person.name.toLowerCase().includes(filter.trim().toLowerCase()));
 
@@ -409,7 +413,7 @@ export function ChatWindow(props: ChatWindowProps) {
                   />
                 </>
               ) : (
-                <small>接続中</small>
+                <small className={cn("mt-peer-quality", person.quality ? `is-${person.quality}` : "is-unknown")} title={person.rttMs !== undefined ? `Round-trip time: ${person.rttMs} ms` : "Connection quality is being measured"}>{person.quality === "good" ? "良好" : person.quality === "fair" ? "普通" : person.quality === "poor" ? "不安定" : "測定中"}{person.rttMs !== undefined ? ` · ${person.rttMs}ms` : ""}</small>
               )}
             </li>
           ))}
