@@ -73,7 +73,7 @@ interface ChatWindowProps {
   whiteboardStrokes: MeshWhiteboardStroke[];
   whiteboardCursors: MeshWhiteboardCursor[];
   onWhiteboardCursor: (x: number, y: number, active: boolean) => void;
-  onWhiteboardStroke: (color: string, points: MeshWhiteboardPoint[], shape: "freehand" | "line" | "rectangle" | "ellipse", width: number) => void;
+  onWhiteboardStroke: (color: string, points: MeshWhiteboardPoint[], shape: "freehand" | "line" | "rectangle" | "ellipse", width: number, fill: boolean) => void;
   onWhiteboardText: (text: string, color: string, point: MeshWhiteboardPoint) => void;
   onClearWhiteboard: () => void;
   onUndoWhiteboard: () => void;
@@ -266,6 +266,7 @@ export function ChatWindow(props: ChatWindowProps) {
   const [whiteboardColor, setWhiteboardColor] = useState<string>(WHITEBOARD_COLORS[1] ?? "#6ee7b7");
   const [whiteboardShape, setWhiteboardShape] = useState<"freehand" | "line" | "rectangle" | "ellipse">("freehand");
   const [whiteboardWidth, setWhiteboardWidth] = useState(5);
+  const [whiteboardFillEnabled, setWhiteboardFillEnabled] = useState(false);
   const [whiteboardGridVisible, setWhiteboardGridVisible] = useState(true);
   const [draftStroke, setDraftStroke] = useState<MeshWhiteboardPoint[] | null>(null);
   const [whiteboardTextMode, setWhiteboardTextMode] = useState(false);
@@ -335,7 +336,7 @@ export function ChatWindow(props: ChatWindowProps) {
   const finishWhiteboardDraw = (event: PointerEvent<SVGSVGElement>) => {
     if (whiteboardTextMode || !draftStroke) return;
     const points = [...draftStroke, getWhiteboardPoint(event)].slice(-120);
-    if (points.length > 1) props.onWhiteboardStroke(whiteboardColor, points, whiteboardShape, whiteboardWidth);
+    if (points.length > 1) props.onWhiteboardStroke(whiteboardColor, points, whiteboardShape, whiteboardWidth, whiteboardFillEnabled);
     setDraftStroke(null);
   };
 
@@ -663,6 +664,7 @@ export function ChatWindow(props: ChatWindowProps) {
               <span>太さ</span>
               {[2, 5, 8, 12].map((width) => <button type="button" key={width} className={cn("mt-whiteboard-shape", whiteboardWidth === width && "is-active")} onClick={() => setWhiteboardWidth(width)}>{width}px</button>)}
               <button type="button" className={cn("mt-whiteboard-shape", whiteboardGridVisible && "is-active")} onClick={() => setWhiteboardGridVisible((value) => !value)} title="グリッド表示切替">グリッド</button>
+              <label className="mt-whiteboard-fill-toggle"><input type="checkbox" checked={whiteboardFillEnabled} onChange={(event) => setWhiteboardFillEnabled(event.target.checked)} /> 塗りつぶし</label>
               <span>ペンの色</span>
               {WHITEBOARD_COLORS.map((color) => (
                 <button type="button" key={color} className={cn("mt-whiteboard-color", whiteboardColor === color && "is-selected")} style={{ background: color }} onClick={() => setWhiteboardColor(color)} aria-label={`Pen color ${color}`} aria-pressed={whiteboardColor === color} />
