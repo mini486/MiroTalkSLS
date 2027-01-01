@@ -26,6 +26,9 @@ export function useLocalMedia() {
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [audioEnabled, setAudioEnabled] = useState(true);
   const [videoEnabled, setVideoEnabled] = useState(true);
+  const [noiseSuppressionEnabled, setNoiseSuppressionEnabled] = useState(true);
+  const [echoCancellationEnabled, setEchoCancellationEnabled] = useState(true);
+  const [autoGainControlEnabled, setAutoGainControlEnabled] = useState(true);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,7 +85,12 @@ export function useLocalMedia() {
       stopTracks(streamRef.current);
       const { audio, video } = deviceIds.current;
       const next = await navigator.mediaDevices.getUserMedia({
-        audio: audio ? { deviceId: { exact: audio } } : true,
+        audio: {
+          ...(audio ? { deviceId: { exact: audio } } : {}),
+          noiseSuppression: noiseSuppressionEnabled,
+          echoCancellation: echoCancellationEnabled,
+          autoGainControl: autoGainControlEnabled,
+        },
         video: video ? { deviceId: { exact: video } } : true,
       });
       next.getAudioTracks().forEach((track) => {
@@ -99,7 +107,7 @@ export function useLocalMedia() {
     } finally {
       setIsStarting(false);
     }
-  }, [audioEnabled, setActiveStream, videoEnabled]);
+  }, [audioEnabled, autoGainControlEnabled, echoCancellationEnabled, noiseSuppressionEnabled, setActiveStream, videoEnabled]);
 
   const stopPreview = useCallback(() => {
     stopTracks(streamRef.current);
@@ -121,6 +129,21 @@ export function useLocalMedia() {
       return next;
     });
   }, []);
+
+  useEffect(() => {
+    const constraints: MediaTrackConstraints = {
+      noiseSuppression: noiseSuppressionEnabled,
+      echoCancellation: echoCancellationEnabled,
+      autoGainControl: autoGainControlEnabled,
+    };
+    streamRef.current?.getAudioTracks().forEach((track) => {
+      void track.applyConstraints(constraints).catch(() => undefined);
+    });
+  }, [autoGainControlEnabled, echoCancellationEnabled, noiseSuppressionEnabled]);
+
+  const toggleNoiseSuppression = useCallback(() => setNoiseSuppressionEnabled((current) => !current), []);
+  const toggleEchoCancellation = useCallback(() => setEchoCancellationEnabled((current) => !current), []);
+  const toggleAutoGainControl = useCallback(() => setAutoGainControlEnabled((current) => !current), []);
 
   const toggleVideo = useCallback(() => {
     if (screenStreamRef.current) return;
@@ -183,6 +206,9 @@ export function useLocalMedia() {
     stream,
     audioEnabled,
     videoEnabled,
+    noiseSuppressionEnabled,
+    echoCancellationEnabled,
+    autoGainControlEnabled,
     isScreenSharing,
     isStarting,
     error,
@@ -190,6 +216,9 @@ export function useLocalMedia() {
     stopPreview,
     toggleAudio,
     toggleVideo,
+    toggleNoiseSuppression,
+    toggleEchoCancellation,
+    toggleAutoGainControl,
     startScreenShare,
     stopScreenShare,
   };
