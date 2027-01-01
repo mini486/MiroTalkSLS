@@ -17,6 +17,7 @@ import { getAvatarInitials, getAvatarStyle } from "@/lib/avatar";
 import { GeminiAssistant } from "./gemini-assistant";
 
 export interface ChatReaction { emoji: string; peerId: string; author: string; }
+export interface ChatPoll { question: string; options: string[]; votes: Array<{ peerId: string; optionIndex: number }>; }
 
 export interface ChatMessage {
   id: string;
@@ -30,6 +31,7 @@ export interface ChatMessage {
   attachmentSize?: number;
   reactions?: ChatReaction[];
   replyTo?: { author: string; body: string };
+  poll?: ChatPoll;
 }
 
 export type ChatView = "chat" | "people";
@@ -48,6 +50,8 @@ interface ChatWindowProps {
   messages: ChatMessage[];
   onSend: (body: string, replyTo?: { author: string; body: string }) => void;
   onReact: (messageId: string, emoji: string) => void;
+  onCreatePoll: (question: string, options: string[]) => void;
+  onVotePoll: (pollId: string, optionIndex: number) => void;
   onSendGif: (url: string, title: string) => void;
   onSendFile: (file: File) => void;
   fileTransferProgress?: number | null;
@@ -233,6 +237,9 @@ export function ChatWindow(props: ChatWindowProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [replyingTo, setReplyingTo] = useState<{ author: string; body: string } | null>(null);
+  const [pollOpen, setPollOpen] = useState(false);
+  const [pollQuestion, setPollQuestion] = useState("");
+  const [pollOptions, setPollOptions] = useState(["", ""]);
   const [maximized, setMaximized] = useState(false);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(() => readWidth("mt_sidebar_width", 300));
@@ -579,6 +586,25 @@ export function ChatWindow(props: ChatWindowProps) {
                     </button>
                   </div>
                   {message.replyTo ? <blockquote className="mt-chat-reply-reference"><strong>{message.replyTo.author}</strong><span>{message.replyTo.body}</span></blockquote> : null}
+                  {message.poll ? (
+                    <div className="mt-poll-card">
+                      <strong className="mt-poll-question">{message.poll.question}</strong>
+                      {message.poll.options.map((option, index) => {
+                        const count = message.poll?.votes.filter((vote) => vote.optionIndex === index).length ?? 0;
+                        const total = message.poll?.votes.length ?? 0;
+                        const selected = message.poll?.votes.some((vote) => vote.peerId === "local" && vote.optionIndex === index) ?? false;
+                        const percent = total > 0 ? Math.round((count / total) * 100) : 0;
+                        return (
+                          <button type="button" key={index} className={cn("mt-poll-option", selected && "is-selected")} onClick={() => props.onVotePoll(message.id, index)} aria-pressed={selected}>
+                            <span className="mt-poll-option-label">{option}</span>
+                            <span className="mt-poll-meter"><span style={{ width: `${percent}%` }} /></span>
+                            <small>{count}票 · {percent}%</small>
+                          </button>
+                        );
+                      })}
+                      <small className="mt-poll-total">{message.poll.votes.length} 票</small>
+                    </div>
+                  ) : null}
                   {message.gifUrl ? <img className="mt-chat-gif" src={message.gifUrl} alt={message.body || "GIF"} loading="lazy" /> : null}
                   {message.attachmentUrl ? <a className="mt-chat-file" href={message.attachmentUrl} download={message.attachmentName || "shared-file"}><Fa icon="file-arrow-down" /> <span>{message.attachmentName}</span><small>{message.attachmentSize ? `${(message.attachmentSize / 1024).toFixed(1)} KB` : ""}</small></a> : null}
                   {!message.gifUrl && !message.attachmentUrl && message.body ? <MessageContent body={message.body} /> : null}
@@ -623,6 +649,23 @@ export function ChatWindow(props: ChatWindowProps) {
             ))}
           </div>
         ) : null}
+        {pollOpen ? (
+          <div className="mt-poll-builder">
+            <strong>投票を作成</strong>
+            <input value={pollQuestion} maxLength={200} onChange={(event) => setPollQuestion(event.target.value)} placeholder="質問を入力..." aria-label="Poll question" />
+            {pollOptions.map((option, index) => (
+              <div key={index} className="mt-poll-builder-option">
+                <input value={option} maxLength={80} onChange={(event) => setPollOptions((items) => items.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} placeholder={`選択肢 ${index + 1}`} aria-label={`Poll option ${index + 1}`} />
+                {pollOptions.length > 2 ? <button type="button" onClick={() => setPollOptions((items) => items.filter((_, itemIndex) => itemIndex !== index))} aria-label="Remove option"><Fa icon="xmark" /></button> : null}
+              </div>
+            ))}
+            <div className="mt-poll-builder-actions">
+              <button type="button" disabled={pollOptions.length >= 4} onClick={() => setPollOptions((items) => [...items, ""])}>選択肢を追加</button>
+              <button type="button" className="is-primary" disabled={!pollQuestion.trim() || pollOptions.filter((item) => item.trim()).length < 2} onClick={() => { props.onCreatePoll(pollQuestion, pollOptions.filter((item) => item.trim())); setPollOpen(false); setPollQuestion(""); setPollOptions(["", ""]); }}>投票を送信</button>
+              <button type="button" onClick={() => setPollOpen(false)}>キャンセル</button>
+            </div>
+          </div>
+        ) : null}
         {replyingTo ? (
           <div className="mt-chat-replying">
             <div><strong>{replyingTo.author} に返信</strong><span>{replyingTo.body}</span></div>
@@ -652,6 +695,7 @@ export function ChatWindow(props: ChatWindowProps) {
             }}
           />
           <button type="button" className="mt-attach-button" onClick={() => setGifOpen((value) => !value)} aria-label={t("GIF")} aria-expanded={gifOpen}><span>GIF</span></button>
+          <button type="button" className="mt-attach-button" onClick={() => setPollOpen((value) => !value)} aria-label="Create poll" aria-expanded={pollOpen}><Fa icon="chart-bar" /></button>
           <button type="button" className="mt-attach-button" onClick={() => fileInputRef.current?.click()} aria-label={t("Share file")} title={t("Share file")}><Fa icon="paperclip" /></button>
           <button
             type="button"
