@@ -16,6 +16,7 @@ interface LocalVideoProps {
   activeSpeaker?: boolean;
   connectionQuality?: "good" | "fair" | "poor" | "unknown";
   rttMs?: number;
+  handRaised?: boolean;
   onTogglePin?: (() => void) | undefined;
   className?: string;
 }
@@ -33,6 +34,7 @@ export function LocalVideo({
   activeSpeaker = false,
   connectionQuality,
   rttMs,
+  handRaised = false,
   onTogglePin,
   className,
 }: LocalVideoProps) {
@@ -109,6 +111,7 @@ export function LocalVideo({
           {connectionQuality === "good" ? "良好" : connectionQuality === "fair" ? "普通" : connectionQuality === "poor" ? "不安定" : "測定中"}
         </span>
       ) : null}
+      {handRaised ? <span className="mt-hand-raised" title="Raised hand" aria-label="Raised hand">✋</span> : null}
       {micOff ? (
         <span className="mt-badge" title="Microphone off">
           <Fa icon="microphone-slash" />
