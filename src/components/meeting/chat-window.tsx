@@ -334,6 +334,7 @@ export function ChatWindow(props: ChatWindowProps) {
       mic: Boolean(media.stream) && media.audioEnabled,
       cam: Boolean(media.stream) && (media.videoEnabled || media.isScreenSharing),
       local: true,
+      screenSharing: media.isScreenSharing,
       quality: undefined,
       rttMs: undefined,
     },
@@ -341,9 +342,10 @@ export function ChatWindow(props: ChatWindowProps) {
       id: peer.id,
       name: peer.name,
       avatar: peer.avatar ?? null,
-      mic: true,
-      cam: true,
+      mic: peer.audioEnabled ?? false,
+      cam: Boolean(peer.videoEnabled || peer.screenSharing),
       local: false,
+      screenSharing: peer.screenSharing ?? false,
       quality: peer.quality,
       rttMs: peer.rttMs,
     })),
@@ -437,20 +439,16 @@ export function ChatWindow(props: ChatWindowProps) {
                 {person.avatar ? <img src={person.avatar} alt="" /> : getAvatarInitials(person.name)}
               </span>
               <span className="mt-person-name">{person.name}</span>
-              {person.local ? (
-                <>
-                  <Fa
-                    icon={person.mic ? "microphone" : "microphone-slash"}
-                    className={cn(!person.mic && "is-off")}
-                  />
-                  <Fa
-                    icon={person.cam ? "video" : "video-slash"}
-                    className={cn(!person.cam && "is-off")}
-                  />
-                </>
-              ) : (
+              <>
+            <Fa icon={person.mic ? "microphone" : "microphone-slash"} className={cn(!person.mic && "is-off")} />
+            <Fa icon={person.cam ? "video" : "video-slash"} className={cn(!person.cam && "is-off")} />
+            {!person.local ? (
+              <>
+                <small>{person.screenSharing ? "画面共有中" : "接続中"}</small>
                 <small className={cn("mt-peer-quality", person.quality ? `is-${person.quality}` : "is-unknown")} title={person.rttMs !== undefined ? `Round-trip time: ${person.rttMs} ms` : "Connection quality is being measured"}>{person.quality === "good" ? "良好" : person.quality === "fair" ? "普通" : person.quality === "poor" ? "不安定" : "測定中"}{person.rttMs !== undefined ? ` · ${person.rttMs}ms` : ""}</small>
-              )}
+              </>
+            ) : null}
+          </>
             </li>
           ))}
         </ul>
