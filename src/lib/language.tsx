@@ -120,7 +120,7 @@ const translations: Record<string, string> = {
   "Echo cancellation": "エコー除去",
   "Reduce audio feedback from speakers.": "スピーカーからの音の回り込みを抑えます。",
   "Automatic gain control": "音量自動調整",
-  "Automatically adjust microphone input level.": "マイク入力の音量を自動で調整します.",
+  "Automatically adjust microphone input level.": "マイク入力の音量を自動で調整します。",
   "Add at least one endpoint for the selected adapter.": "選択したアダプターのエンドポイントを1つ以上追加してください。",
   "Every selected adapter endpoint must use ws:// or wss://.": "エンドポイントには ws:// または wss:// を指定してください。",
   "Settings could not be saved.": "設定を保存できませんでした。",
