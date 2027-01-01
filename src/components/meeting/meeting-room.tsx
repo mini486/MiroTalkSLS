@@ -9,7 +9,7 @@ import {
 import { useLocalMedia, type LocalMediaController } from "@/hooks/use-local-media";
 import { createDefaultSettings, type AppSettings } from "@/lib/settings";
 import { normalizeRoomCode } from "@/lib/room-code";
-import { WebTorrentMesh, type MeshPeer } from "@/lib/signaling/webtorrent-mesh";
+import { WebTorrentMesh, type MeshFileMessage, type MeshPeer } from "@/lib/signaling/webtorrent-mesh";
 import { cn } from "@/lib/utils";
 import { ChatWindow, readWidth, type ChatMessage, type ChatView } from "./chat-window";
 import { currentDeviceId, deviceList } from "./device-select";
@@ -136,6 +136,10 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         onMessage: (message) => {
           setMessages((current) => [...current, { ...message, isRemote: true }]);
         },
+        onFile: (file: MeshFileMessage) => {
+          const blob = new Blob([new Uint8Array(file.data).buffer], { type: file.type || "application/octet-stream" });
+          setMessages((current) => [...current, { id: file.id, author: file.author, body: "", sentAt: file.sentAt, isRemote: true, attachmentUrl: URL.createObjectURL(blob), attachmentName: file.name, attachmentSize: file.size }]);
+        },
       },
     });
     meshRef.current = mesh;
@@ -177,6 +181,19 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     };
     setMessages((current) => [...current, message]);
     meshRef.current?.sendChat(body);
+  };
+
+  const sendGif = (url: string, title: string) => {
+    const message: ChatMessage = { id: crypto.randomUUID(), author: displayName.trim() || "You", body: title, sentAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), isRemote: false, gifUrl: url };
+    setMessages((current) => [...current, message]);
+    meshRef.current?.sendGif(url, title);
+  };
+
+  const sendFile = (file: File) => {
+    if (file.size > 2 * 1024 * 1024) { setSignalingStatus("Files must be 2 MB or smaller."); return; }
+    const message: ChatMessage = { id: crypto.randomUUID(), author: displayName.trim() || "You", body: "", sentAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), isRemote: false, attachmentUrl: URL.createObjectURL(file), attachmentName: file.name, attachmentSize: file.size };
+    setMessages((current) => [...current, message]);
+    void meshRef.current?.sendFile(file).catch((error: unknown) => setSignalingStatus(error instanceof Error ? error.message : "File transfer failed."));
   };
 
   const saveSettings = (next: AppSettings) => {
@@ -337,6 +354,8 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           inviteLabel={inviteLabel}
           messages={messages}
           onSend={sendMessage}
+          onSendGif={sendGif}
+          onSendFile={sendFile}
           onClear={() => {
             setMessages([]);
             setReadCount(0);
