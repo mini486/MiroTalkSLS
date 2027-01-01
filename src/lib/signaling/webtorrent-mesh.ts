@@ -290,6 +290,7 @@ export class WebTorrentMesh {
     for (const timer of this.retryTimers.values()) clearTimeout(timer);
     this.retryTimers.clear();
     for (const peer of this.peers.values()) {
+      clearInterval(peer.qualityTimer);
       try {
         if (peer.channel?.readyState === "open") {
           peer.channel.send(JSON.stringify({ type: "leave", peerId: toHex(this.peerId) }));
@@ -470,6 +471,7 @@ export class WebTorrentMesh {
       this.peers.set(remoteId, entry);
       entry.id = remoteId;
       if (existing) {
+        clearInterval(existing.qualityTimer);
         entry.name = existing.name;
         existing.channel?.close();
         existing.pc.close();
