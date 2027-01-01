@@ -3,7 +3,7 @@ import { Bot, LoaderCircle, Send, Sparkles, X } from "lucide-react";
 
 type Message = { role: "user" | "model"; text: string };
 
-export function GeminiAssistant({ onClose }: { onClose: () => void }) {
+export function GeminiAssistant({ onClose, inline = false }: { onClose: () => void; inline?: boolean }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -37,7 +37,7 @@ export function GeminiAssistant({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <aside className="mt-ai-panel" aria-label="Private Gemini assistant">
+    <aside className={`mt-ai-panel${inline ? " is-inline" : ""}`} aria-label="Private Gemini assistant">
       <header className="mt-ai-header">
         <span><Sparkles size={18} /> Gemini Assistant <small>Private</small></span>
         <button type="button" onClick={onClose} aria-label="Close assistant"><X size={18} /></button>
