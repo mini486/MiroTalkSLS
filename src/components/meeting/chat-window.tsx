@@ -54,7 +54,7 @@ interface ChatWindowProps {
   onReact: (messageId: string, emoji: string) => void;
   onCreatePoll: (question: string, options: string[]) => void;
   onVotePoll: (pollId: string, optionIndex: number) => void;
-  onSendGif: (url: string, title: string) => void;
+  onSendGif: (url: string, title: string, directPeerId?: string) => void;
   onSendFile: (file: File, directPeerId?: string) => void;
   fileTransferProgress?: number | null;
   onClear: () => void;
@@ -707,7 +707,7 @@ export function ChatWindow(props: ChatWindowProps) {
               <button type="submit" disabled={gifLoading || !gifQuery.trim()}>{gifLoading ? t("Searching...") : t("Search")}</button>
             </form>
             {gifError ? <p className="mt-gif-error">{gifError}</p> : null}
-            <div className="mt-gif-results">{gifResults.map((gif) => <button type="button" key={gif.id} onClick={() => { props.onSendGif(gif.url, gif.title); setGifOpen(false); }}><img src={gif.preview} alt={gif.title} loading="lazy" /></button>)}</div>
+            <div className="mt-gif-results">{gifResults.map((gif) => <button type="button" key={gif.id} onClick={() => { props.onSendGif(gif.url, gif.title, activeDmPeerId ?? undefined); setGifOpen(false); }}><img src={gif.preview} alt={gif.title} loading="lazy" /></button>)}</div>
             <small>Powered by KLIPY</small>
           </div>
         ) : null}
@@ -780,7 +780,7 @@ export function ChatWindow(props: ChatWindowProps) {
               }
             }}
           />
-          {!activeDmPeerId ? <button type="button" className="mt-attach-button" onClick={() => setGifOpen((value) => !value)} aria-label={t("GIF")} aria-expanded={gifOpen}><span>GIF</span></button> : null}
+          <button type="button" className="mt-attach-button" onClick={() => setGifOpen((value) => !value)} aria-label={t("GIF")} aria-expanded={gifOpen}><span>GIF</span></button>
           {!activeDmPeerId ? <button type="button" className="mt-attach-button" onClick={() => setPollOpen((value) => !value)} aria-label="Create poll" aria-expanded={pollOpen}><Fa icon="chart-bar" /></button> : null}
           <button type="button" className="mt-attach-button" onClick={() => fileInputRef.current?.click()} aria-label={t("Share file")} title={activeDmPeerId ? "個別にファイルを送信" : t("Share file")}><Fa icon="paperclip" /></button>
           <button

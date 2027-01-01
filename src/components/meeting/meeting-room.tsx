@@ -232,10 +232,10 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     else meshRef.current?.sendChat(body, message.id, replyTo);
   };
 
-  const sendGif = (url: string, title: string) => {
-    const message: ChatMessage = { id: crypto.randomUUID(), author: displayName.trim() || "You", body: title, sentAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), isRemote: false, gifUrl: url };
+  const sendGif = (url: string, title: string, directPeerId?: string) => {
+    const message: ChatMessage = { id: crypto.randomUUID(), author: displayName.trim() || "You", body: title, sentAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), isRemote: false, gifUrl: url, ...(directPeerId ? { directPeerId } : {}) };
     setMessages((current) => [...current, message]);
-    meshRef.current?.sendGif(url, title, message.id);
+    meshRef.current?.sendGif(url, title, message.id, directPeerId);
   };
 
   const updateSharedNotes = (content: string) => {
