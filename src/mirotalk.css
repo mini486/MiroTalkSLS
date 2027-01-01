@@ -1253,3 +1253,5 @@
 .mt-profile-upload, .mt-profile-remove { display: inline-flex; align-items: center; gap: 7px; padding: 9px 12px; border: 1px solid #ffffff25; border-radius: 10px; color: #e7e7eb; font-size: 12px; cursor: pointer; }
 .mt-profile-upload input { display: none; }
 .mt-profile-upload:hover, .mt-profile-remove:hover { background: #ffffff12; }
+
+.mt-person-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
