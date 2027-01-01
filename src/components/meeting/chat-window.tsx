@@ -85,6 +85,14 @@ interface ChatWindowProps {
 }
 
 const REACTION_EMOJIS = ["👍", "❤️", "😂", "😮", "🎉", "👏"];
+const REACTION_ICONS: Record<string, [IconName, string]> = {
+  "👍": ["thumbs-up", "Like"],
+  "❤️": ["heart", "Love"],
+  "😂": ["laugh", "Funny"],
+  "😮": ["surprised", "Wow"],
+  "🎉": ["party", "Celebrate"],
+  "👏": ["star", "Great"],
+};
 const WHITEBOARD_COLORS = ["#f8fafc", "#6ee7b7", "#60a5fa", "#f472b6", "#facc75"];
 
 /** Reactions travel as emoji between peers; on screen they are drawn as line icons. */
@@ -855,7 +863,7 @@ export function ChatWindow(props: ChatWindowProps) {
                       <DropdownMenuTrigger aria-label={t("More")}><span aria-hidden="true">⋮</span></DropdownMenuTrigger>
                       <DropdownMenuContent align={message.isRemote ? "start" : "end"} className="mt-board-menu">
                         <DropdownMenuItem onSelect={(event) => { event.preventDefault(); setReactingId((id) => id === message.id ? null : message.id); }}><Icon name="smile" /> {t("Reaction")}</DropdownMenuItem>
-                        {reactingId === message.id ? <div className="mt-m-emojis">{REACTION_EMOJIS.map((emoji) => <DropdownMenuItem key={emoji} onSelect={() => props.onReact(message.id, emoji, message.directPeerId)}>{emoji}</DropdownMenuItem>)}</div> : null}
+                        {reactingId === message.id ? <div className="mt-m-emojis">{REACTION_EMOJIS.map((emoji) => <DropdownMenuItem key={emoji} aria-label={t(REACTION_ICONS[emoji]?.[1] ?? emoji)} title={t(REACTION_ICONS[emoji]?.[1] ?? emoji)} onSelect={() => props.onReact(message.id, emoji, message.directPeerId)}><Icon name={REACTION_ICONS[emoji]?.[0] ?? "smile"} /></DropdownMenuItem>)}</div> : null}
                         {!message.isRemote && message.body && !message.poll && !message.gifUrl && !message.attachmentUrl ? <DropdownMenuItem onSelect={() => { setEditingMessageId(message.id); setDraft(message.body); setReplyingTo(null); }}><Icon name="pencil" /> {t("Edit message")}</DropdownMenuItem> : null}
                         <DropdownMenuItem onSelect={() => setHiddenIds((ids) => [...ids, message.id])}><Icon name="close" /> {t("Delete for me")}</DropdownMenuItem>
                         {!message.isRemote ? <DropdownMenuItem onSelect={() => { if (window.confirm(t("Delete this message for everyone?"))) { props.onDelete(message.id, message.directPeerId); if (editingMessageId === message.id) { setEditingMessageId(null); setDraft(""); } } }}><Icon name="trash" /> {t("Delete for everyone")}</DropdownMenuItem> : null}
@@ -863,7 +871,7 @@ export function ChatWindow(props: ChatWindowProps) {
                     </DropdownMenu>
                   </div>
                 </div>
-                {message.reactions?.length ? <div className="mt-m-reactions">{REACTION_EMOJIS.map((emoji) => { const count = message.reactions?.filter((r) => r.emoji === emoji).length ?? 0; return count ? <button type="button" key={emoji} className={cn(message.reactions?.some((r) => r.peerId === "local" && r.emoji === emoji) && "is-on")} onClick={() => props.onReact(message.id, emoji, message.directPeerId)}>{emoji} {count}</button> : null; })}</div> : null}
+                {message.reactions?.length ? <div className="mt-m-reactions">{REACTION_EMOJIS.map((emoji) => { const count = message.reactions?.filter((r) => r.emoji === emoji).length ?? 0; return count ? <button type="button" key={emoji} className={cn(message.reactions?.some((r) => r.peerId === "local" && r.emoji === emoji) && "is-on")} onClick={() => props.onReact(message.id, emoji, message.directPeerId)} aria-label={`${t(REACTION_ICONS[emoji]?.[1] ?? emoji)} (${count})`}><Icon name={REACTION_ICONS[emoji]?.[0] ?? "smile"} /> {count}</button> : null; })}</div> : null}
               </article>
             ))
           )}
