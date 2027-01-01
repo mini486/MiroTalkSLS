@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { attachSignalRelay } from "./signal-relay.mjs";
 
 const PORT = Number(process.env.PORT || 10000);
 const API_KEY = process.env.GEMINI_API_KEY;
@@ -108,6 +109,8 @@ const server = createServer(async (req, res) => {
     return send(res, 502, { error: "Could not reach Gemini. Please try again." });
   }
 });
+
+attachSignalRelay(server, { allowedOrigin: ALLOWED_ORIGIN });
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`Gemini API listening on ${PORT}`);

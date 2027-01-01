@@ -4,6 +4,7 @@ export const defaultSignalingSettings: SignalingSettings = {
   adapter: "webtorrent",
   endpoints: {
     webtorrent: [
+      "wss://mirotalksls-gemini-api.onrender.com/signal",
       "wss://tracker.openwebtorrent.com",
       "wss://tracker.btorrent.xyz",
       "wss://tracker.webtorrent.dev",

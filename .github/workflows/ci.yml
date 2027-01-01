@@ -21,6 +21,10 @@ jobs:
           bun-version: latest
       - name: Install dependencies
         run: bun install --frozen-lockfile
+      - name: Install signaling server dependencies
+        run: npm install --prefix server --include=dev
+      - name: Test signaling relay
+        run: npm test --prefix server
       - name: Type check
         run: bun run typecheck
       - name: Test

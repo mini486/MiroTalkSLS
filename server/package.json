@@ -2,5 +2,14 @@
   "name": "mirotalksls-gemini-api",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node index.mjs" }
+  "scripts": {
+    "start": "node index.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "werift": "^0.29.0"
+  }
 }
