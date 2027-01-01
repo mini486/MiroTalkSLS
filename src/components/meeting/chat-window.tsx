@@ -50,6 +50,7 @@ interface ChatWindowProps {
   inviteLabel: string;
   messages: ChatMessage[];
   onSend: (body: string, replyTo?: { author: string; body: string }, directPeerId?: string) => void;
+  onTypingChange: (peerId: string, isTyping: boolean) => void;
   onReact: (messageId: string, emoji: string) => void;
   onCreatePoll: (question: string, options: string[]) => void;
   onVotePoll: (pollId: string, optionIndex: number) => void;
@@ -253,6 +254,7 @@ export function ChatWindow(props: ChatWindowProps) {
   const [sidebarWidth, setSidebarWidth] = useState(() => readWidth("mt_sidebar_width", 300));
   const windowRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const typingTimerRef = useRef<number | null>(null);
   const connected = peers.filter((peer) => peer.state === "connected");
   const activeDmPeer = connected.find((peer) => peer.id === activeDmPeerId);
   const threadMessages = activeDmPeerId
@@ -268,6 +270,10 @@ export function ChatWindow(props: ChatWindowProps) {
   const filteredMessages = normalizedSearch
     ? threadMessages.filter((message) => [message.author, message.body, message.attachmentName ?? ""].some((value) => value.toLocaleLowerCase().includes(normalizedSearch)))
     : threadMessages;
+
+  useEffect(() => () => {
+    if (typingTimerRef.current !== null) window.clearTimeout(typingTimerRef.current);
+  }, []);
 
   useEffect(() => {
     setNotesDraft(props.sharedNotes);
@@ -315,6 +321,9 @@ export function ChatWindow(props: ChatWindowProps) {
     const body = draft.trim();
     if (!body) return;
     props.onSend(body, replyingTo ?? undefined, activeDmPeerId ?? undefined);
+    if (activeDmPeerId) props.onTypingChange(activeDmPeerId, false);
+    if (typingTimerRef.current !== null) window.clearTimeout(typingTimerRef.current);
+    typingTimerRef.current = null;
     setDraft("");
     setReplyingTo(null);
     setEmojiOpen(false);
@@ -540,6 +549,7 @@ export function ChatWindow(props: ChatWindowProps) {
           <div>
             <span className="mt-label">{t("Chat")}</span>
             <h3>{activeDmPeerId ? activeDmPeer?.name ?? "個別メッセージ" : t("Everyone")}</h3>
+            {activeDmPeer?.isTyping ? <small className="mt-typing-indicator">入力中...</small> : null}
           </div>
           {activeDmPeerId ? (
             <button type="button" className="mt-dm-back" onClick={() => setActiveDmPeerId(null)} aria-label="Back to room chat" title="ルームチャットに戻る"><Fa icon="arrow-left" /></button>
@@ -751,7 +761,18 @@ export function ChatWindow(props: ChatWindowProps) {
             maxLength={1000}
             placeholder={t("Write a message...")}
             aria-label={t("Chat message")}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => {
+              const value = event.target.value;
+              setDraft(value);
+              if (activeDmPeerId) {
+                props.onTypingChange(activeDmPeerId, true);
+                if (typingTimerRef.current !== null) window.clearTimeout(typingTimerRef.current);
+                typingTimerRef.current = window.setTimeout(() => {
+                  props.onTypingChange(activeDmPeerId, false);
+                  typingTimerRef.current = null;
+                }, 1_700);
+              }
+            }}
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault();

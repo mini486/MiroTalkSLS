@@ -12,6 +12,7 @@ export interface MeshPeer {
   videoEnabled?: boolean;
   screenSharing?: boolean;
   handRaised?: boolean;
+  isTyping?: boolean;
 }
 
 export interface MeshChatMessage {
@@ -87,6 +88,8 @@ interface PeerEntry {
   videoEnabled: boolean;
   screenSharing: boolean;
   handRaised: boolean;
+  isTyping: boolean;
+  typingTimer: ReturnType<typeof setTimeout> | null;
   announcedOfferId?: string;
   answeredRemoteOffer?: boolean;
   chatWindowStartedAt: number;
@@ -356,6 +359,12 @@ export class WebTorrentMesh {
     }
   }
 
+  sendTypingStatus(peerId: string, isTyping: boolean): void {
+    const peer = this.peers.get(peerId);
+    if (!peer?.channel || peer.channel.readyState !== "open" || peer.channel.bufferedAmount > MAX_DATA_CHANNEL_BUFFERED_AMOUNT) return;
+    peer.channel.send(JSON.stringify({ type: "typing-status", isTyping }));
+  }
+
   sendDirectMessage(peerId: string, body: string, messageId: string = crypto.randomUUID(), replyTo?: { author: string; body: string }): void {
     const normalizedBody = body.trim().slice(0, 1000);
     const peer = this.peers.get(peerId);
@@ -403,6 +412,7 @@ export class WebTorrentMesh {
     this.retryTimers.clear();
     for (const peer of this.peers.values()) {
       clearInterval(peer.qualityTimer);
+      if (peer.typingTimer) clearTimeout(peer.typingTimer);
       try {
         if (peer.channel?.readyState === "open") {
           peer.channel.send(JSON.stringify({ type: "leave", peerId: toHex(this.peerId) }));
@@ -646,6 +656,8 @@ export class WebTorrentMesh {
       videoEnabled: false,
       screenSharing: false,
       handRaised: false,
+      isTyping: false,
+      typingTimer: null,
       chatWindowStartedAt: Date.now(),
       chatMessagesInWindow: 0,
       seenMessageIds: new Set<string>(),
@@ -727,6 +739,16 @@ export class WebTorrentMesh {
           this.sharedNotesUpdatedAt = notesUpdatedAt;
           this.callbacks.onSharedNotes({ content: notesContent, updatedAt: notesUpdatedAt });
         }
+        this.publishPeer(entry);
+      } else if (data["type"] === "typing-status") {
+        if (typeof data["isTyping"] !== "boolean") return;
+        if (entry.typingTimer) clearTimeout(entry.typingTimer);
+        entry.isTyping = data["isTyping"];
+        entry.typingTimer = entry.isTyping ? setTimeout(() => {
+          entry.isTyping = false;
+          entry.typingTimer = null;
+          this.publishPeer(entry);
+        }, 3_000) : null;
         this.publishPeer(entry);
       } else if (data["type"] === "hand-status") {
         if (typeof data["handRaised"] !== "boolean") return;
@@ -848,6 +870,7 @@ export class WebTorrentMesh {
         videoEnabled: entry.videoEnabled,
         screenSharing: entry.screenSharing,
         handRaised: entry.handRaised,
+        isTyping: entry.isTyping,
       });
     };
     void entry.pc.getStats().then((stats) => {
@@ -893,6 +916,7 @@ export class WebTorrentMesh {
     if (!entry) return;
     this.peers.delete(id);
     clearInterval(entry.qualityTimer);
+    if (entry.typingTimer) clearTimeout(entry.typingTimer);
     try {
       entry.channel?.close();
       entry.pc.close();
