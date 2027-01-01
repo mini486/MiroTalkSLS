@@ -17,6 +17,7 @@ import { Fa } from "./fa";
 import { PreCall } from "./pre-call";
 import { SettingsDialog, type SettingsTab } from "./settings-dialog";
 import { VideoGrid } from "./video-grid";
+import { GeminiAssistant } from "./gemini-assistant";
 
 function DeviceMenu({ media, kind }: { media: LocalMediaController; kind: "audio" | "video" }) {
   const list = deviceList(media, kind);
@@ -56,6 +57,9 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   const [displayName, setDisplayName] = useState(
     () => globalThis.localStorage?.getItem("peer_name") ?? "",
   );
+  const [profileAvatar, setProfileAvatar] = useState<string | null>(
+    () => globalThis.localStorage?.getItem("mt_profile_avatar") ?? null,
+  );
   const [settings, setSettings] = useState<AppSettings>(() => createDefaultSettings());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("signaling");
@@ -68,6 +72,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   const [peers, setPeers] = useState<MeshPeer[]>([]);
   const [signalingStatus, setSignalingStatus] = useState("Not connected");
   const [copied, setCopied] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const meshRef = useRef<WebTorrentMesh | null>(null);
 
   const streamRef = useRef(media.stream);
@@ -84,6 +89,12 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   useEffect(() => {
     meshRef.current?.setLocalStream(media.stream);
   }, [media.stream]);
+
+  useEffect(() => {
+    if (profileAvatar) globalThis.localStorage?.setItem("mt_profile_avatar", profileAvatar);
+    else globalThis.localStorage?.removeItem("mt_profile_avatar");
+    meshRef.current?.setProfileAvatar(profileAvatar);
+  }, [profileAvatar]);
 
   useEffect(() => {
     if (chatVisible) setReadCount(messages.length);
@@ -110,6 +121,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     const mesh = new WebTorrentMesh({
       roomCode,
       displayName,
+      profileAvatar,
       localStream: streamRef.current,
       rtcConfig: settings.webrtc,
       callbacks: {
@@ -179,6 +191,8 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           roomCode={roomCode}
           displayName={displayName}
           onDisplayNameChange={setDisplayName}
+          profileAvatar={profileAvatar}
+          onProfileAvatarChange={setProfileAvatar}
           media={media}
           onJoin={() => {
             globalThis.localStorage?.setItem("peer_name", displayName.trim());
@@ -234,7 +248,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
       </button>
 
       <main className="mt-stage">
-        <VideoGrid media={media} displayName={displayName} peers={peers} />
+        <VideoGrid media={media} displayName={displayName} profileAvatar={profileAvatar} peers={peers} />
       </main>
 
       <nav className="mt-bar" aria-label="Meeting controls">
@@ -275,6 +289,15 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         </button>
         <button
           type="button"
+          className={cn(assistantOpen && "is-on")}
+          onClick={() => setAssistantOpen((open) => !open)}
+          aria-label="Open private Gemini assistant"
+          aria-pressed={assistantOpen}
+        >
+          <Fa icon="sparkles" />
+        </button>
+        <button
+          type="button"
           className={cn(chatVisible && "is-on")}
           onClick={() => togglePanel("chat")}
           aria-label="Toggle chat"
@@ -309,6 +332,8 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         </button>
       </nav>
 
+      {assistantOpen ? <GeminiAssistant onClose={() => setAssistantOpen(false)} /> : null}
+
       {panelOpen ? (
         <ChatWindow
           view={view}
@@ -327,6 +352,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
             setReadCount(0);
           }}
           displayName={displayName}
+          profileAvatar={profileAvatar}
           media={media}
           peers={peers}
         />

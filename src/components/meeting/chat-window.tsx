@@ -36,6 +36,7 @@ interface ChatWindowProps {
   onSend: (body: string) => void;
   onClear: () => void;
   displayName: string;
+  profileAvatar?: string | null;
   media: LocalMediaController;
   peers: MeshPeer[];
 }
@@ -180,6 +181,7 @@ export function ChatWindow(props: ChatWindowProps) {
     {
       id: "local",
       name: `${props.displayName.trim() || "You"} (me)`,
+      avatar: props.profileAvatar ?? null,
       mic: Boolean(media.stream) && media.audioEnabled,
       cam: Boolean(media.stream) && (media.videoEnabled || media.isScreenSharing),
       local: true,
@@ -187,6 +189,7 @@ export function ChatWindow(props: ChatWindowProps) {
     ...connected.map((peer) => ({
       id: peer.id,
       name: peer.name,
+      avatar: peer.avatar ?? null,
       mic: true,
       cam: true,
       local: false,
@@ -265,7 +268,9 @@ export function ChatWindow(props: ChatWindowProps) {
         <ul>
           {people.map((person) => (
             <li key={person.id}>
-              <span className="mt-person-avatar">{[...person.name][0]?.toUpperCase()}</span>
+              <span className="mt-person-avatar">
+                {person.avatar ? <img src={person.avatar} alt="" /> : [...person.name][0]?.toUpperCase()}
+              </span>
               <span className="mt-person-name">{person.name}</span>
               {person.local ? (
                 <>

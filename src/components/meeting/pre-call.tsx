@@ -10,6 +10,8 @@ interface PreCallProps {
   roomCode: string;
   displayName: string;
   onDisplayNameChange: (value: string) => void;
+  profileAvatar: string | null;
+  onProfileAvatarChange: (value: string | null) => void;
   media: LocalMediaController;
   onJoin: () => void;
   onExit: () => void;
@@ -20,6 +22,8 @@ export function PreCall({
   roomCode,
   displayName,
   onDisplayNameChange,
+  profileAvatar,
+  onProfileAvatarChange,
   media,
   onJoin,
   onExit,
@@ -137,6 +141,45 @@ export function PreCall({
               </p>
             ) : null}
           </div>
+        </div>
+        <div className="mt-profile-picker">
+          <span className="mt-profile-preview">
+            {profileAvatar ? <img src={profileAvatar} alt="Profile preview" /> : (displayName.trim() || "G").charAt(0).toUpperCase()}
+          </span>
+          <label className="mt-profile-upload">
+            <Fa icon="image" /> {profileAvatar ? "Change profile photo" : "Set profile photo"}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={async (event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (!file) return;
+                if (file.size > 8 * 1024 * 1024) {
+                  setError("Choose an image smaller than 8 MB.");
+                  return;
+                }
+                try {
+                  const bitmap = await createImageBitmap(file);
+                  const scale = Math.min(1, 256 / Math.max(bitmap.width, bitmap.height));
+                  const canvas = document.createElement("canvas");
+                  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+                  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+                  const context = canvas.getContext("2d");
+                  if (!context) throw new Error("Image processing is unavailable.");
+                  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+                  bitmap.close();
+                  onProfileAvatarChange(canvas.toDataURL("image/webp", 0.78));
+                  setError("");
+                } catch {
+                  setError("Could not read this image. Try a PNG, JPG, or WebP file.");
+                }
+              }}
+            />
+          </label>
+          {profileAvatar ? (
+            <button type="button" className="mt-profile-remove" onClick={() => onProfileAvatarChange(null)}>Remove</button>
+          ) : null}
         </div>
         <label htmlFor="display-name">{t("Display name")}</label>
         <input

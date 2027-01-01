@@ -5,6 +5,7 @@ import { Fa } from "./fa";
 interface LocalVideoProps {
   stream: MediaStream | null;
   label: string;
+  avatarUrl?: string | null;
   mirror?: boolean;
   muted?: boolean;
   cameraOff?: boolean;
@@ -18,6 +19,7 @@ interface LocalVideoProps {
 export function LocalVideo({
   stream,
   label,
+  avatarUrl = null,
   mirror = false,
   muted = true,
   cameraOff = false,
@@ -55,7 +57,7 @@ export function LocalVideo({
       ) : null}
       {!showVideo ? (
         <div className="mt-avatar" aria-label="Camera is off">
-          {[...label][0]?.toUpperCase() ?? "?"}
+          {avatarUrl ? <img src={avatarUrl} alt="" /> : [...label][0]?.toUpperCase() ?? "?"}
         </div>
       ) : null}
       <div className="mt-tile-bar">

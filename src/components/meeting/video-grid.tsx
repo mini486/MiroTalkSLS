@@ -6,6 +6,7 @@ import { LocalVideo } from "./local-video";
 interface VideoGridProps {
   media: LocalMediaController;
   displayName: string;
+  profileAvatar?: string | null;
   peers: MeshPeer[];
 }
 
@@ -25,7 +26,7 @@ export function fitTiles(width: number, height: number, count: number) {
   return Math.max(0, Math.floor(best) - 1);
 }
 
-export function VideoGrid({ media, displayName, peers }: VideoGridProps) {
+export function VideoGrid({ media, displayName, profileAvatar = null, peers }: VideoGridProps) {
   const connected = peers.filter((peer) => peer.state === "connected");
   const count = connected.length + 1;
   const ref = useRef<HTMLDivElement>(null);
@@ -64,6 +65,7 @@ export function VideoGrid({ media, displayName, peers }: VideoGridProps) {
       <LocalVideo
         stream={media.stream}
         label={displayName.trim() || "You"}
+        avatarUrl={profileAvatar}
         mirror={!media.isScreenSharing}
         contain={media.isScreenSharing}
         cameraOff={!media.videoEnabled && !media.isScreenSharing}
@@ -76,6 +78,7 @@ export function VideoGrid({ media, displayName, peers }: VideoGridProps) {
           key={peer.id}
           stream={peer.stream}
           label={peer.name}
+          avatarUrl={peer.avatar ?? null}
           muted={false}
           pinned={active === peer.id}
           onTogglePin={togglePin(peer.id)}
