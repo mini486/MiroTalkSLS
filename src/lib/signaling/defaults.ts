@@ -4,6 +4,7 @@ export const defaultSignalingSettings: SignalingSettings = {
   adapter: "webtorrent",
   endpoints: {
     webtorrent: [
+      "wss://mirotalksls-gemini-api.onrender.com/signal",
       "wss://tracker.openwebtorrent.com",
       "wss://tracker.btorrent.xyz",
       "wss://tracker.webtorrent.dev",
@@ -25,7 +26,7 @@ export function isSignalingKind(value: string): value is SignalingKind {
 
 export function parseEndpointList(value: string): string[] {
   return value
-    .split(/\r?\n/)
+    .split(/\\r?\\n/)
     .map((endpoint) => endpoint.trim())
     .filter((endpoint) => endpoint.length > 0);
 }
