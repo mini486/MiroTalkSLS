@@ -34,7 +34,7 @@ export interface ChatMessage {
   poll?: ChatPoll;
 }
 
-export type ChatView = "chat" | "people";
+export type ChatView = "chat" | "people" | "notes";
 
 interface ChatWindowProps {
   view: ChatView;
@@ -59,6 +59,8 @@ interface ChatWindowProps {
   displayName: string;
   profileAvatar?: string | null;
   handRaised: boolean;
+  sharedNotes: string;
+  onSharedNotesChange: (content: string) => void;
   media: LocalMediaController;
   peers: MeshPeer[];
 }
@@ -241,6 +243,7 @@ export function ChatWindow(props: ChatWindowProps) {
   const [pollOpen, setPollOpen] = useState(false);
   const [pollQuestion, setPollQuestion] = useState("");
   const [pollOptions, setPollOptions] = useState(["", ""]);
+  const [notesDraft, setNotesDraft] = useState(props.sharedNotes);
   const [maximized, setMaximized] = useState(false);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(() => readWidth("mt_sidebar_width", 300));
@@ -251,6 +254,16 @@ export function ChatWindow(props: ChatWindowProps) {
   const filteredMessages = normalizedSearch
     ? messages.filter((message) => [message.author, message.body, message.attachmentName ?? ""].some((value) => value.toLocaleLowerCase().includes(normalizedSearch)))
     : messages;
+
+  useEffect(() => {
+    setNotesDraft(props.sharedNotes);
+  }, [props.sharedNotes]);
+
+  useEffect(() => {
+    if (notesDraft === props.sharedNotes) return;
+    const timer = window.setTimeout(() => props.onSharedNotesChange(notesDraft), 450);
+    return () => window.clearTimeout(timer);
+  }, [notesDraft, props.sharedNotes, props.onSharedNotesChange]);
 
   useEffect(() => {
     globalThis.localStorage?.setItem("mt_sidebar_width", String(sidebarWidth));
@@ -423,6 +436,10 @@ export function ChatWindow(props: ChatWindowProps) {
             <small>全員にメッセージ</small>
           </span>
         </button>
+        <button type="button" className="mt-room-item" onClick={() => { setGeminiActive(false); props.onViewChange("notes"); }}>
+          <span className="mt-person-avatar"><Fa icon="file-lines" /></span>
+          <span><strong>共同メモ</strong><small>全員で編集</small></span>
+        </button>
         <span className="mt-label">{t("Participants")}</span>
         <label className="mt-search">
           <Fa icon="magnifying-glass" />
@@ -473,6 +490,16 @@ export function ChatWindow(props: ChatWindowProps) {
       <div className="mt-chat">
         {geminiActive ? (
           <GeminiAssistant inline onClose={() => setGeminiActive(false)} />
+        ) : view === "notes" ? (
+          <section className="mt-shared-notes-panel">
+            <header className="mt-msger-header">
+              <div><span className="mt-label">COLLABORATION</span><h3>共同メモ</h3></div>
+              <button type="button" className="mt-narrow-only" onClick={() => props.onViewChange("people")} aria-label="Show participants"><Fa icon="users" /></button>
+            </header>
+            <p>ここに書いた内容は、接続中の参加者に自動で共有されます。</p>
+            <textarea value={notesDraft} maxLength={10_000} onChange={(event) => setNotesDraft(event.target.value)} placeholder="会議のメモ、決定事項、次のアクション..." aria-label="Shared meeting notes" />
+            <footer><span>共同メモ · 自動同期</span><span>{notesDraft.length.toLocaleString()} / 10,000</span></footer>
+          </section>
         ) : (
           <>
         <header className="mt-msger-header" onPointerDown={drag}>
