@@ -186,7 +186,7 @@ export function ChatWindow(props: ChatWindowProps) {
   const searchGifs = async () => {
     const query = gifQuery.trim();
     if (!query) return;
-    const appKey = import.meta.env.VITE_KLIPY_APP_KEY;
+    const appKey = import.meta.env["VITE_KLIPY_APP_KEY"];
     if (!appKey) { setGifError(t("GIF search is not configured yet.")); return; }
     setGifLoading(true); setGifError("");
     try {
@@ -195,8 +195,8 @@ export function ChatWindow(props: ChatWindowProps) {
       if (!response.ok) throw new Error("GIF search failed.");
       const payload = await response.json() as { data?: { data?: Array<{ id?: string | number; title?: string; file?: { [size: string]: { [format: string]: { url?: string } } } }> } };
       const results = (payload.data?.data ?? []).flatMap((item) => {
-        const url = item.file?.hd?.gif?.url ?? item.file?.md?.gif?.url ?? item.file?.sm?.gif?.url;
-        const preview = item.file?.sm?.webp?.url ?? item.file?.md?.webp?.url ?? url;
+        const url = item.file?.["hd"]?.["gif"]?.url ?? item.file?.["md"]?.["gif"]?.url ?? item.file?.["sm"]?.["gif"]?.url;
+        const preview = item.file?.["sm"]?.["webp"]?.url ?? item.file?.["md"]?.["webp"]?.url ?? url;
         return url && url.startsWith("https://static.klipy.com/") ? [{ id: String(item.id ?? url), title: item.title ?? query, url, preview: preview?.startsWith("https://static.klipy.com/") ? preview : url }] : [];
       });
       setGifResults(results);
