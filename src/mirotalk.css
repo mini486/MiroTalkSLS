@@ -1820,3 +1820,38 @@
   cursor: pointer;
 }
 .mt-copy-message:hover { background: #ffffff14; color: #fff; }
+
+
+/* Room chat pinned message controls and banner. */
+.mt-pin-message {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 2px;
+  border-radius: 7px;
+  color: #a1a1aa;
+  cursor: pointer;
+}
+.mt-pin-message:hover,
+.mt-pin-message.is-pinned { background: #facc7520; color: #facc75; }
+.mt-pinned-banner {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  border-bottom: 1px solid #ffffff18;
+  background: #29251a;
+  color: #facc75;
+}
+.mt-pinned-banner > div { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 2px; }
+.mt-pinned-banner strong { font-size: 10px; }
+.mt-pinned-banner span {
+  overflow: hidden;
+  color: #e4e4e7;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mt-pinned-banner button { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; }
+.mt-pinned-banner button:hover { background: #ffffff14; }
