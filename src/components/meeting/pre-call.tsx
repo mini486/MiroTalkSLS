@@ -187,6 +187,12 @@ export function PreCall({
               <div className="mt-mic-meter-track"><span style={{ width: `${micLevel}%` }} /></div>
               <small>{micOn ? (micLevel > 5 ? "音声を検出" : "入力待機") : "オフ"}</small>
             </div>
+            <div className="mt-audio-processing">
+              <label><input type="checkbox" checked={media.noiseSuppressionEnabled} onChange={media.toggleNoiseSuppression} /> ノイズ抑制</label>
+              <label><input type="checkbox" checked={media.echoCancellationEnabled} onChange={media.toggleEchoCancellation} /> エコー除去</label>
+              <label><input type="checkbox" checked={media.autoGainControlEnabled} onChange={media.toggleAutoGainControl} /> 音量自動調整</label>
+            </div>
+            <small className="mt-audio-processing-note">ブラウザが対応している場合に適用されます。</small>
             {media.error ? (
               <p className="mt-notice" role="alert">
                 <Fa icon="triangle-exclamation" /> {media.error}
