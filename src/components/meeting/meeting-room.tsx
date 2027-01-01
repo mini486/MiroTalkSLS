@@ -250,6 +250,37 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     void navigate({ to: "/" });
   };
 
+  // 歯車の横のメニューから使う機能
+  const ownVideo = () => Array.from(document.querySelectorAll<HTMLVideoElement>(".mt-stage video")).find((video) => video.muted && video.videoWidth > 0);
+  const shareInvite = async () => {
+    if (!navigator.share) { await copyInvite(); window.alert(t("Invite link copied")); return; }
+    await navigator.share({ url: window.location.href }).catch(() => {});
+  };
+  const toggleFullscreen = async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+    else window.alert(t("This browser does not support this feature."));
+  };
+  const openPictureInPicture = async () => {
+    const video = ownVideo();
+    if (!video) window.alert(t("Turn on your camera first."));
+    else if (!video.requestPictureInPicture) window.alert(t("This browser does not support this feature."));
+    else await video.requestPictureInPicture().catch(() => window.alert(t("This browser does not support this feature.")));
+  };
+  const flipOwnVideo = () => {
+    const button = ownVideo()?.closest(".mt-tile")?.querySelector<HTMLButtonElement>(`button[aria-label="${t("Toggle video mirror")}"]`);
+    if (button) button.click(); else window.alert(t("Turn on your camera first."));
+  };
+  const savePhoto = () => {
+    const video = ownVideo();
+    if (!video) { window.alert(t("Turn on your camera first.")); return; }
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+    canvas.getContext("2d")?.drawImage(video, 0, 0);
+    const link = document.createElement("a");
+    link.href = canvas.toDataURL("image/png"); link.download = `photo-${Date.now()}.png`; link.click();
+  };
+
   const copyInvite = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
@@ -554,13 +585,22 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           <Icon name="settings" />
         </button>
           <DropdownMenu>
-            <DropdownMenuTrigger className="mt-chevron" aria-label={t("Open whiteboard")}>
+            <DropdownMenuTrigger className="mt-chevron" aria-label={t("More tools")}>
               <Icon name="chevron-up" />
             </DropdownMenuTrigger>
             <DropdownMenuContent side="top" sideOffset={12} align="end" className="mt-board-menu">
               <DropdownMenuItem onSelect={() => { setPanelOpen(true); setView("whiteboard"); }}>
                 <Icon name="whiteboard" /> {t("Whiteboard")}
               </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void shareInvite()}><Icon name="user-plus" /> {t("Share invite")}</DropdownMenuItem>
+              <div className="mt-menu-gap" role="separator" />
+              <DropdownMenuItem onSelect={() => void toggleFullscreen()}><Icon name="expand" /> {t("Full screen")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void openPictureInPicture()}><Icon name="screen" /> {t("Picture in picture")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => flipOwnVideo()}><Icon name="mirror" /> {t("Flip my video")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => savePhoto()}><Icon name="download" /> {t("Save my photo")}</DropdownMenuItem>
+              <div className="mt-menu-gap" role="separator" />
+              <DropdownMenuItem onSelect={() => openSettings("video")}><Icon name="video" /> {t("Video settings")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => openSettings("diagnostics")}><Icon name="activity" /> {t("Connection check")}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

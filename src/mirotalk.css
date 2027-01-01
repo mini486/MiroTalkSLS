@@ -2073,3 +2073,6 @@
 .mt-board-menu .mt-m-emojis [role="menuitem"] svg { width: 17px; height: 17px; color: #fff; }
 .mt-m-reactions button { display: inline-flex; align-items: center; gap: 3px; }
 .mt-m-reactions svg { width: 13px; height: 13px; }
+
+.mt-menu-gap { height: 1px; margin: 7px 6px; background: #ffffff1f; }
+.mt-board-menu { max-height: 70vh; overflow-y: auto; }
