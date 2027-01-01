@@ -59,7 +59,6 @@ const translations: Record<string, string> = {
   "Filter participants": "参加者を検索",
   "connected": "接続中",
   "Share the invite link to add people.": "招待リンクを共有して参加者を追加できます。",
-  "Chat": "チャット",
   "Everyone": "全員",
   "Show participants": "参加者を表示",
   "Unpin chat": "チャットの固定を解除",
