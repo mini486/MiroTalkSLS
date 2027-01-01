@@ -323,19 +323,19 @@ export function SettingsDialog({
 
           <TabsContent value="audio" className="space-y-5 pt-4">
             <div className="rounded-xl border bg-secondary p-4">
-              <p className="text-sm font-medium">マイク音声の処理</p>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">ブラウザ標準の音声処理を切り替えます。対応していないブラウザでは設定が反映されない場合があります。</p>
+              <p className="text-sm font-medium">{t("Microphone audio processing")}</p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">{t("Toggle browser-native audio processing. Unsupported browsers may ignore these settings.")}</p>
             </div>
             <label className="flex items-center justify-between gap-4 rounded-xl border bg-background p-4">
-              <span><strong className="block text-sm font-medium">ノイズ抑制</strong><small className="mt-1 block text-xs text-muted-foreground">周囲の環境音を抑えます。</small></span>
+              <span><strong className="block text-sm font-medium">{t("Noise suppression")}</strong><small className="mt-1 block text-xs text-muted-foreground">{t("Reduce background noise.")}</small></span>
               <input type="checkbox" className="h-4 w-4 accent-primary" checked={media.noiseSuppressionEnabled} onChange={media.toggleNoiseSuppression} />
             </label>
             <label className="flex items-center justify-between gap-4 rounded-xl border bg-background p-4">
-              <span><strong className="block text-sm font-medium">エコー除去</strong><small className="mt-1 block text-xs text-muted-foreground">スピーカーからの音の回り込みを抑えます。</small></span>
+              <span><strong className="block text-sm font-medium">{t("Echo cancellation")}</strong><small className="mt-1 block text-xs text-muted-foreground">{t("Reduce audio feedback from speakers.")}</small></span>
               <input type="checkbox" className="h-4 w-4 accent-primary" checked={media.echoCancellationEnabled} onChange={media.toggleEchoCancellation} />
             </label>
             <label className="flex items-center justify-between gap-4 rounded-xl border bg-background p-4">
-              <span><strong className="block text-sm font-medium">音量自動調整</strong><small className="mt-1 block text-xs text-muted-foreground">マイク入力の音量を自動で調整します。</small></span>
+              <span><strong className="block text-sm font-medium">{t("Automatic gain control")}</strong><small className="mt-1 block text-xs text-muted-foreground">{t("Automatically adjust microphone input level.")}</small></span>
               <input type="checkbox" className="h-4 w-4 accent-primary" checked={media.autoGainControlEnabled} onChange={media.toggleAutoGainControl} />
             </label>
           </TabsContent>
