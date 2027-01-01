@@ -42,6 +42,13 @@ export interface MeshPollVote {
   optionIndex: number;
 }
 
+export interface MeshMessageEdit {
+  messageId: string;
+  body: string;
+  peerId: string;
+  directPeerId?: string;
+}
+
 export interface MeshPinEvent {
   messageId: string;
   pinned: boolean;
@@ -85,6 +92,7 @@ export interface WebTorrentMeshCallbacks {
   onMessage: (message: MeshChatMessage) => void;
   onMessageReceipt: (receipt: MeshMessageReceipt) => void;
   onPin: (event: MeshPinEvent) => void;
+  onMessageEdit: (edit: MeshMessageEdit) => void;
   onReaction: (reaction: MeshReaction) => void;
   onPoll: (poll: MeshPoll) => void;
   onPollVote: (vote: MeshPollVote) => void;
@@ -375,6 +383,20 @@ export class WebTorrentMesh {
   sendReaction(messageId: string, emoji: string | null, targetPeerId?: string): void {
     if (!messageId || messageId.length > 128 || (emoji !== null && !["👍", "❤️", "😂", "😮", "🎉", "👏"].includes(emoji))) return;
     const encoded = JSON.stringify({ type: "reaction", messageId, emoji, peerId: toHex(this.peerId), author: this.displayName });
+    if (targetPeerId) {
+      const peer = this.peers.get(targetPeerId);
+      if (peer?.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
+      return;
+    }
+    for (const peer of this.peers.values()) {
+      if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
+    }
+  }
+
+  sendMessageEdit(messageId: string, body: string, targetPeerId?: string): void {
+    const normalizedBody = body.trim().slice(0, 1000);
+    if (!messageId || messageId.length > 128 || !normalizedBody) return;
+    const encoded = JSON.stringify({ type: "message-edit", messageId, body: normalizedBody, ...(targetPeerId ? { direct: true } : {}) });
     if (targetPeerId) {
       const peer = this.peers.get(targetPeerId);
       if (peer?.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
@@ -862,6 +884,12 @@ export class WebTorrentMesh {
         if (direct === true && entry.channel?.readyState === "open" && entry.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) {
           entry.channel.send(JSON.stringify({ type: "message-receipt", messageId: id, status: "delivered" }));
         }
+      } else if (data["type"] === "message-edit") {
+        const messageId = data["messageId"];
+        const body = data["body"];
+        const direct = data["direct"];
+        if (typeof messageId !== "string" || messageId.length === 0 || messageId.length > 128 || typeof body !== "string" || body.trim().length === 0 || body.length > 1000 || (direct !== undefined && typeof direct !== "boolean")) return;
+        this.callbacks.onMessageEdit({ messageId, body: body.trim(), peerId: entry.id, ...(direct === true ? { directPeerId: entry.id } : {}) });
       } else if (data["type"] === "pin") {
         const messageId = data["messageId"];
         const pinned = data["pinned"];

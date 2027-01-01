@@ -9,7 +9,7 @@ import {
 import { useLocalMedia, type LocalMediaController } from "@/hooks/use-local-media";
 import { createDefaultSettings, type AppSettings } from "@/lib/settings";
 import { normalizeRoomCode } from "@/lib/room-code";
-import { WebTorrentMesh, type MeshFileMessage, type MeshPeer, type MeshReaction, type MeshPoll, type MeshPollVote, type MeshSharedNotes, type MeshMessageReceipt, type MeshPinEvent } from "@/lib/signaling/webtorrent-mesh";
+import { WebTorrentMesh, type MeshFileMessage, type MeshPeer, type MeshReaction, type MeshPoll, type MeshPollVote, type MeshSharedNotes, type MeshMessageReceipt, type MeshPinEvent, type MeshMessageEdit } from "@/lib/signaling/webtorrent-mesh";
 import { cn } from "@/lib/utils";
 import { ChatWindow, readWidth, type ChatMessage, type ChatPoll, type ChatView } from "./chat-window";
 import { currentDeviceId, deviceList } from "./device-select";
@@ -155,6 +155,9 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         onPin: (event: MeshPinEvent) => {
           setMessages((current) => current.map((message) => ({ ...message, isPinned: event.pinned && message.id === event.messageId })));
         },
+        onMessageEdit: (edit: MeshMessageEdit) => {
+          setMessages((current) => current.map((message) => message.id === edit.messageId && message.isRemote && message.peerId === edit.peerId && (!message.directPeerId || message.directPeerId === edit.directPeerId) ? { ...message, body: edit.body, editedAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) } : message));
+        },
         onReaction: (reaction: MeshReaction) => {
           setMessages((current) => current.map((message) => {
             if (message.id !== reaction.messageId) return message;
@@ -217,6 +220,13 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     } catch {
       setCopied(false);
     }
+  };
+
+  const editMessage = (messageId: string, body: string, directPeerId?: string) => {
+    const normalized = body.trim().slice(0, 1000);
+    if (!normalized) return;
+    setMessages((current) => current.map((message) => message.id === messageId ? { ...message, body: normalized, editedAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) } : message));
+    meshRef.current?.sendMessageEdit(messageId, normalized, directPeerId);
   };
 
   const pinMessage = (messageId: string, pinned: boolean) => {
@@ -480,6 +490,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           onTypingChange={sendTypingChange}
           onReact={reactToMessage}
           onPin={pinMessage}
+          onEdit={editMessage}
           onCreatePoll={createPoll}
           onVotePoll={votePoll}
           onSendGif={sendGif}
