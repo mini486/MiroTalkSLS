@@ -2,7 +2,9 @@
 @layer components {
   .mt-msger {
     width: min(960px, 94vw);
-    height: min(720px, calc(100dvh - 120px));
+    height: calc(100dvh - 104px);
+    top: 12px;
+    transform: translateX(-50%);
     min-width: 0;
     min-height: 320px;
     background: #141517;
@@ -62,6 +64,7 @@
 
   @media (max-width: 760px) {
     .mt-msger, .mt-msger.is-docked {
+      top: 0;
       min-width: 0;
       min-height: 0;
     }

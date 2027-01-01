@@ -5,7 +5,9 @@ import { getRouter } from "./router";
 import "@fontsource/montserrat/latin-500.css";
 import "@fontsource/montserrat/latin-600.css";
 import "@fontsource/montserrat/latin-700.css";
-import "@fortawesome/fontawesome-free/css/all.min.css";
+// Only the GitHub brand mark still comes from Font Awesome; all other icons are line icons.
+import "@fortawesome/fontawesome-free/css/fontawesome.min.css";
+import "@fortawesome/fontawesome-free/css/brands.min.css";
 import "./styles.css";
 import "./mirotalk.css";
 import "./chat-ui-overrides.css";

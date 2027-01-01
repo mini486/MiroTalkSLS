@@ -32,7 +32,7 @@ export function GeminiAssistant({ onClose, inline = false }: { onClose: () => vo
       if (!response.ok || !data.answer) throw new Error(data.error || "Gemini request failed.");
       setMessages((current) => [...current, { role: "model" as const, text: data.answer as string }].slice(-12));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t("Something went wrong."));
+      setError(cause instanceof Error ? cause.message : "Something went wrong.");
     } finally {
       setBusy(false);
     }
@@ -52,7 +52,7 @@ export function GeminiAssistant({ onClose, inline = false }: { onClose: () => vo
           </article>
         ))}
         {busy ? <p className="mt-ai-loading"><LoaderCircle size={16} /> {t("Gemini is thinking…")}</p> : null}
-        {error ? <p className="mt-ai-error" role="alert">{error}</p> : null}
+        {error ? <p className="mt-ai-error" role="alert">{t(error)}</p> : null}
       </div>
       <form className="mt-ai-composer" onSubmit={(event) => void submit(event)}>
         <textarea value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={3000} rows={2} placeholder={t("Ask Gemini…")} aria-label={t("Message Gemini")} />

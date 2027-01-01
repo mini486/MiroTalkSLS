@@ -269,7 +269,7 @@
     padding: 22px;
     font-size: 14px;
   }
-  .mt-features i {
+  .mt-features .mt-icon {
     color: #4678f9;
     font-size: 24px;
   }
@@ -850,7 +850,7 @@
     text-overflow: ellipsis;
     font-size: 13px;
   }
-  .mt-sidebar i.is-off {
+  .mt-sidebar .mt-icon.is-off {
     color: #ff4b4b;
   }
   .mt-resizer {
@@ -917,7 +917,7 @@
     color: #a6a6ae;
     font-size: 13px;
   }
-  .mt-empty i {
+  .mt-empty .mt-icon {
     font-size: 46px;
     color: #4678f9;
   }
@@ -1897,33 +1897,6 @@
 
 
 /* Browser-native microphone processing toggles in the pre-call screen. */
-.mt-audio-processing {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px 12px;
-  padding: 8px 2px 0;
-}
-.mt-audio-processing label {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: #c4c4cc;
-  font-size: 10px;
-  cursor: pointer;
-}
-.mt-audio-processing input {
-  width: 13px;
-  height: 13px;
-  accent-color: #6ee7b7;
-}
-.mt-audio-processing-note {
-  display: block;
-  margin-top: 5px;
-  color: #85858f;
-  font-size: 9px;
-}
-
-
 /* Shared collaborative whiteboard. */
 .mt-whiteboard-panel {
   display: flex;
@@ -2043,3 +2016,29 @@
   font-size: 9px;
   font-weight: 700;
 }
+
+/* Line icons (Lucide). */
+.mt-icon { display: inline-block; width: 1.25em; height: 1.25em; flex: none; vertical-align: -0.25em; }
+.mt-features .mt-icon { width: 30px; height: 30px; }
+.mt-empty .mt-icon { width: 46px; height: 46px; margin-inline: auto; }
+.mt-language-switch > .mt-icon { align-self: center; margin-inline: 4px; }
+.mt-prejoin-logo { display: inline-block; width: 32px; height: 32px; margin-right: 8px; border-radius: 8px; vertical-align: -7px; }
+
+/* Grouped audio settings. */
+.mt-audio-toggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 10px; border-radius: 10px; background: #ffffff12; font-size: 13px; cursor: pointer; }
+.mt-audio-toggle > span { margin-right: auto; }
+.mt-audio-panel { display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.mt-audio-field { display: flex; align-items: center; gap: 8px; }
+.mt-audio-field select { flex: 1; min-width: 0; padding: 7px; border-radius: 8px; background: #202226; color: #f4f4f5; font-size: 12px; }
+.mt-audio-option { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: #ffffff0d; cursor: pointer; }
+.mt-audio-option.is-master { background: #6ee7b71a; }
+.mt-audio-option > span { flex: 1; min-width: 0; }
+.mt-audio-option strong { display: block; font-size: 12px; font-weight: 600; }
+.mt-audio-option small { display: block; color: #a1a1aa; font-size: 10px; }
+.mt-audio-option input { width: 15px; height: 15px; accent-color: #6ee7b7; }
+.mt-audio-note { color: #85858f; font-size: 10px; }
+
+.mt-whiteboard-tools { flex-wrap: wrap; }
+.mt-whiteboard-tools > * { flex: none; white-space: nowrap; }
+.mt-whiteboard-tools .mt-whiteboard-shape { display: inline-flex; align-items: center; gap: 4px; width: auto; }
+.mt-whiteboard-fill-toggle { display: inline-flex; align-items: center; gap: 4px; }

@@ -12,24 +12,33 @@ import { normalizeRoomCode } from "@/lib/room-code";
 import { WebTorrentMesh, type MeshFileMessage, type MeshPeer, type MeshReaction, type MeshPoll, type MeshPollVote, type MeshSharedNotes, type MeshMessageReceipt, type MeshPinEvent, type MeshMessageEdit, type MeshMessageDelete, type MeshWhiteboardStroke, type MeshWhiteboardPoint, type MeshWhiteboardCursor } from "@/lib/signaling/webtorrent-mesh";
 import { cn } from "@/lib/utils";
 import { ChatWindow, readWidth, type ChatMessage, type ChatPoll, type ChatView } from "./chat-window";
-import { currentDeviceId, deviceList } from "./device-select";
-import { Fa } from "./fa";
+import { currentDeviceId, deviceLabels, deviceList } from "./device-select";
+import { Icon } from "./icon";
 import { PreCall } from "./pre-call";
 import { SettingsDialog, type SettingsTab } from "./settings-dialog";
 import { VideoGrid } from "./video-grid";
 import { useLanguage } from "@/lib/language";
 
-function DeviceMenu({ media, kind }: { media: LocalMediaController; kind: "audio" | "video" }) {
+function DeviceMenu({
+  media,
+  kind,
+  onAudioSettings,
+}: {
+  media: LocalMediaController;
+  kind: "audio" | "video";
+  onAudioSettings?: () => void;
+}) {
+  const { t } = useLanguage();
   const list = deviceList(media, kind);
-  const name = kind === "audio" ? "microphone" : "camera";
+  const labels = deviceLabels(kind);
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="mt-chevron" aria-label={`Select ${name}`}>
-        <Fa icon="chevron-up" />
+      <DropdownMenuTrigger className="mt-chevron" aria-label={t(labels.select)}>
+        <Icon name="chevron-up" />
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" sideOffset={12} className="mt-dropdown">
         {list.length === 0 ? (
-          <DropdownMenuItem disabled>No {name} available</DropdownMenuItem>
+          <DropdownMenuItem disabled>{t(labels.none)}</DropdownMenuItem>
         ) : null}
         {list.map((device, index) => (
           <DropdownMenuItem
@@ -37,13 +46,19 @@ function DeviceMenu({ media, kind }: { media: LocalMediaController; kind: "audio
             disabled={media.isScreenSharing}
             onSelect={() => void media.selectDevice(kind, device.deviceId)}
           >
-            <Fa
-              icon="check"
+            <Icon
+              name="check"
               className={cn(currentDeviceId(media, kind) !== device.deviceId && "invisible")}
             />
-            {device.label || `${name} ${index + 1}`}
+            {device.label || t(labels.numbered, { n: index + 1 })}
           </DropdownMenuItem>
         ))}
+        {onAudioSettings ? (
+          <DropdownMenuItem onSelect={onAudioSettings}>
+            <Icon name="sliders" />
+            {t("Audio settings")}
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -130,7 +145,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     setPeers([]);
     if (settings.signaling.adapter !== "webtorrent") {
       setSignalingStatus(
-        `${settings.signaling.adapter} is not implemented yet. Select WebTorrent trackers to use live SLS signaling.`,
+        "This signaling adapter is not implemented yet. Select WebTorrent trackers.",
       );
       return;
     }
@@ -441,12 +456,12 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         type="button"
         className="mt-status"
         onClick={() => openSettings("diagnostics")}
-        title={signalingStatus}
+        title={t(signalingStatus)}
       >
         <span className={connectedCount > 0 ? "mt-dot is-on" : "mt-dot"} />
         <span className="font-mono">{roomCode}</span>
         <span className="mt-status-text">
-          {connectedCount > 0 ? `${connectedCount + 1} ${t("participants")}` : signalingStatus}
+          {connectedCount > 0 ? t("{n} participants", { n: connectedCount + 1 }) : t(signalingStatus)}
         </span>
       </button>
 
@@ -461,11 +476,12 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
             className={cn(!micOn && "is-off")}
             onClick={toggleMedia(media.toggleAudio)}
             aria-label={t("Toggle microphone")}
+          title={t("Toggle microphone")}
             aria-pressed={micOn}
           >
-            <Fa icon={micOn ? "microphone" : "microphone-slash"} />
+            <Icon name={micOn ? "mic" : "mic-off"} />
           </button>
-          <DeviceMenu media={media} kind="audio" />
+          <DeviceMenu media={media} kind="audio" onAudioSettings={() => openSettings("audio")} />
         </div>
         <div className="mt-split">
           <button
@@ -474,9 +490,10 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
             onClick={toggleMedia(media.toggleVideo)}
             disabled={media.isScreenSharing}
             aria-label={t("Toggle camera")}
+          title={t("Toggle camera")}
             aria-pressed={camOn}
           >
-            <Fa icon={camOn ? "video" : "video-slash"} />
+            <Icon name={camOn ? "video" : "video-off"} />
           </button>
           <DeviceMenu media={media} kind="video" />
         </div>
@@ -486,28 +503,30 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           onClick={() => void media.startScreenShare()}
           disabled={media.isStarting}
           aria-label={t("Toggle screen sharing")}
+          title={t("Toggle screen sharing")}
           aria-pressed={media.isScreenSharing}
         >
-          <Fa icon="desktop" />
+          <Icon name="screen" />
         </button>
         <button
           type="button"
           className={cn(handRaised && "is-on")}
           onClick={() => setHandRaised((value) => !value)}
-          aria-label={handRaised ? "Lower hand" : "Raise hand"}
+          aria-label={t(handRaised ? "Lower hand" : "Raise hand")}
           aria-pressed={handRaised}
-          title={handRaised ? "手を下げる" : "挙手する"}
+          title={t(handRaised ? "Lower hand" : "Raise hand")}
         >
-          <Fa icon="hand" />
+          <Icon name="hand" />
         </button>
         <button
           type="button"
           className={cn(chatVisible && "is-on")}
           onClick={() => togglePanel("chat")}
           aria-label={t("Toggle chat")}
+          title={t("Toggle chat")}
           aria-pressed={chatVisible}
         >
-          <Fa icon="comments" />
+          <Icon name="chat" />
           {unread > 0 ? <span className="mt-count">{unread}</span> : null}
         </button>
         <button
@@ -515,9 +534,10 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           className={cn(panelOpen && view === "people" && "is-on")}
           onClick={() => togglePanel("people")}
           aria-label={t("Show participants")}
+          title={t("Show participants")}
           aria-expanded={panelOpen && view === "people"}
         >
-          <Fa icon="users" />
+          <Icon name="users" />
           <span className="mt-count is-muted">{connectedCount + 1}</span>
         </button>
         <button
@@ -526,13 +546,15 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           aria-label={copied ? t("Invite link copied") : t("Copy invite link")}
           title={inviteLabel}
         >
-          <Fa icon={copied ? "check" : "user-plus"} />
+          <Icon name={copied ? "check" : "user-plus"} />
         </button>
-        <button type="button" onClick={() => openSettings("signaling")} aria-label={t("Settings")}>
-          <Fa icon="gears" />
+        <button type="button" onClick={() => openSettings("signaling")} aria-label={t("Settings")}
+          title={t("Settings")}>
+          <Icon name="settings" />
         </button>
-        <button type="button" className="is-exit" onClick={leaveRoom} aria-label={t("Leave meeting")}>
-          <Fa icon="phone-slash" />
+        <button type="button" className="is-exit" onClick={leaveRoom} aria-label={t("Leave meeting")}
+          title={t("Leave meeting")}>
+          <Icon name="leave-call" />
         </button>
       </nav>
 

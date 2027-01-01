@@ -11,7 +11,7 @@ import {
 import type { LocalMediaController } from "@/hooks/use-local-media";
 import type { MeshPeer, MeshWhiteboardPoint, MeshWhiteboardStroke, MeshWhiteboardCursor } from "@/lib/signaling/webtorrent-mesh";
 import { cn } from "@/lib/utils";
-import { Fa } from "./fa";
+import { Icon, type IconName } from "./icon";
 import { useLanguage } from "@/lib/language";
 import { getAvatarInitials, getAvatarStyle } from "@/lib/avatar";
 import { GeminiAssistant } from "./gemini-assistant";
@@ -87,6 +87,16 @@ interface ChatWindowProps {
 
 const REACTION_EMOJIS = ["👍", "❤️", "😂", "😮", "🎉", "👏"];
 const WHITEBOARD_COLORS = ["#f8fafc", "#6ee7b7", "#60a5fa", "#f472b6", "#facc75"];
+
+/** Reactions travel as emoji between peers; on screen they are drawn as line icons. */
+const REACTION_ICONS: Record<string, [IconName, string]> = {
+  "👍": ["thumbs-up", "Like"],
+  "❤️": ["heart", "Love"],
+  "😂": ["laugh", "Funny"],
+  "😮": ["surprised", "Wow"],
+  "🎉": ["party", "Celebrate"],
+  "👏": ["star", "Great"],
+};
 
 const EMOJIS = [
   "😀",
@@ -178,6 +188,7 @@ function renderMarkdown(value: string): ReactNode[] {
 }
 
 function MessageContent({ body }: { body: string }) {
+  const { t } = useLanguage();
   const [preview, setPreview] = useState<{
     title?: string | undefined;
     description?: string | undefined;
@@ -226,7 +237,7 @@ function MessageContent({ body }: { body: string }) {
   if (isImage) {
     return (
       <a className="mt-chat-image-link" href={url} target="_blank" rel="noopener noreferrer">
-        <img className="mt-chat-image" src={url} alt="Shared image" loading="lazy" />
+        <img className="mt-chat-image" src={url} alt={t("Shared image")} loading="lazy" />
       </a>
     );
   }
@@ -246,7 +257,7 @@ function MessageContent({ body }: { body: string }) {
 
 export function ChatWindow(props: ChatWindowProps) {
   const { view, docked, messages, peers, media } = props;
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [draft, setDraft] = useState("");
   const [geminiActive, setGeminiActive] = useState(false);
   const [filter, setFilter] = useState("");
@@ -451,10 +462,10 @@ export function ChatWindow(props: ChatWindowProps) {
     const query = gifQuery.trim();
     if (!query) return;
     const appKey = import.meta.env["VITE_KLIPY_APP_KEY"];
-    if (!appKey) { setGifError(t("GIF search is not configured yet.")); return; }
+    if (!appKey) { setGifError("GIF search is not configured yet."); return; }
     setGifLoading(true); setGifError("");
     try {
-      const params = new URLSearchParams({ page: "1", per_page: "16", q: query, customer_id: "mirotalksls", locale: "ja_JP", content_filter: "high", format_filter: "gif,webp" });
+      const params = new URLSearchParams({ page: "1", per_page: "16", q: query, customer_id: "mirotalksls", locale: language === "ja" ? "ja_JP" : "en_US", content_filter: "high", format_filter: "gif,webp" });
       const response = await fetch(`https://api.klipy.com/api/v1/${encodeURIComponent(appKey)}/gifs/search?${params}`);
       if (!response.ok) throw new Error("GIF search failed.");
       const payload = await response.json() as { data?: { data?: Array<{ id?: string | number; title?: string | undefined; file?: { [size: string]: { [format: string]: { url?: string } } } }> } };
@@ -464,8 +475,8 @@ export function ChatWindow(props: ChatWindowProps) {
         return url && url.startsWith("https://static.klipy.com/") ? [{ id: String(item.id ?? url), title: item.title ?? query, url, preview: preview?.startsWith("https://static.klipy.com/") ? preview : url }] : [];
       });
       setGifResults(results);
-      if (results.length === 0) setGifError(t("No GIFs found."));
-    } catch (error) { setGifError(error instanceof Error ? error.message : t("GIF search failed.")); }
+      if (results.length === 0) setGifError("No GIFs found.");
+    } catch (error) { setGifError(error instanceof Error ? error.message : "GIF search failed."); }
     finally { setGifLoading(false); }
   };
 
@@ -495,7 +506,7 @@ export function ChatWindow(props: ChatWindowProps) {
   const people = [
     {
       id: "local",
-      name: `${props.displayName.trim() || "You"} (me)`,
+      name: t("{name} (me)", { name: props.displayName.trim() || t("You") }),
       isSpeaking: props.activeSpeakerId === "local",
       avatar: props.profileAvatar ?? null,
       mic: Boolean(media.stream) && media.audioEnabled,
@@ -509,7 +520,7 @@ export function ChatWindow(props: ChatWindowProps) {
     },
     ...connected.map((peer) => ({
       id: peer.id,
-      name: peer.name,
+      name: t(peer.name),
       isSpeaking: props.activeSpeakerId === peer.id,
       avatar: peer.avatar ?? null,
       mic: peer.audioEnabled ?? false,
@@ -540,7 +551,7 @@ export function ChatWindow(props: ChatWindowProps) {
     >
       {docked ? (
         <Resizer
-          label="Resize side panel"
+          label={t("Resize side panel")}
           className="mt-dock-resizer"
           width={props.dockWidth}
           min={280}
@@ -552,9 +563,9 @@ export function ChatWindow(props: ChatWindowProps) {
 
       <aside className="mt-sidebar">
         <header className="mt-msger-header" onPointerDown={drag}>
-          <h3>参加者（{connected.length + 1})</h3>
+          <h3>{t("Participants ({n})", { n: connected.length + 1 })}</h3>
           <button type="button" className="mt-invite" onClick={props.onInvite}>
-            <Fa icon="user-plus" /> {props.inviteLabel}
+            <Icon name="user-plus" /> {props.inviteLabel}
           </button>
           <button
             type="button"
@@ -562,7 +573,7 @@ export function ChatWindow(props: ChatWindowProps) {
             onClick={() => props.onViewChange("chat")}
             aria-label={t("Back to chat")}
           >
-            <Fa icon="comments" />
+            <Icon name="chat" />
           </button>
           <button
             type="button"
@@ -570,7 +581,7 @@ export function ChatWindow(props: ChatWindowProps) {
             onClick={props.onClose}
             aria-label={t("Close panel")}
           >
-            <Fa icon="xmark" />
+            <Icon name="close" />
           </button>
         </header>
         <button type="button" className="mt-room-item mt-gemini-item" onClick={() => { setActiveDmPeerId(null); setGeminiActive(true); props.onViewChange("chat"); props.onGeminiClick(); }}>
@@ -579,30 +590,30 @@ export function ChatWindow(props: ChatWindowProps) {
           </span>
           <span className="mt-gemini-copy">
             <strong>Gemini</strong>
-            <small>Ask anything</small>
+            <small>{t("Ask anything")}</small>
           </span>
         </button>
-        <span className="mt-label">ルームチャット</span>
+        <span className="mt-label">{t("Room chat")}</span>
         <button type="button" className="mt-room-item" onClick={() => { setActiveDmPeerId(null); setGeminiActive(false); props.onViewChange("chat"); }}>
           <span className="mt-person-avatar">
-            <Fa icon="comments" />
+            <Icon name="chat" />
           </span>
           <span>
             <strong>{t("Room chat")}</strong>
-            <small>全員にメッセージ</small>
+            <small>{t("Message everyone")}</small>
           </span>
         </button>
         <button type="button" className="mt-room-item" onClick={() => { setGeminiActive(false); props.onViewChange("notes"); }}>
-          <span className="mt-person-avatar"><Fa icon="file-lines" /></span>
-          <span><strong>共同メモ</strong><small>全員で編集</small></span>
+          <span className="mt-person-avatar"><Icon name="notes" /></span>
+          <span><strong>{t("Shared notes")}</strong><small>{t("Everyone can edit")}</small></span>
         </button>
         <button type="button" className="mt-room-item" onClick={() => { setGeminiActive(false); props.onViewChange("whiteboard"); }}>
-          <span className="mt-person-avatar"><Fa icon="pen-to-square" /></span>
-          <span><strong>ホワイトボード</strong><small>全員で描画</small></span>
+          <span className="mt-person-avatar"><Icon name="whiteboard" /></span>
+          <span><strong>{t("Whiteboard")}</strong><small>{t("Everyone can draw")}</small></span>
         </button>
         <span className="mt-label">{t("Participants")}</span>
         <label className="mt-search">
-          <Fa icon="magnifying-glass" />
+          <Icon name="search" />
           <input
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
@@ -618,20 +629,20 @@ export function ChatWindow(props: ChatWindowProps) {
               >
                 {person.avatar ? <img src={person.avatar} alt="" /> : getAvatarInitials(person.name)}
               </span>
-              <span className="mt-person-name">{person.name}{person.handRaised ? <span className="mt-hand-raised-inline" title="Raised hand"> ✋</span> : null}{person.isSpeaking ? <span className="mt-speaking-inline"> 発言中</span> : null}</span>
+              <span className="mt-person-name">{person.name}{person.handRaised ? <span className="mt-hand-raised-inline" title={t("Raised hand")}> <Icon name="hand" /></span> : null}{person.isSpeaking ? <span className="mt-speaking-inline"> {t("Speaking")}</span> : null}</span>
               <>
-            <Fa icon={person.mic ? "microphone" : "microphone-slash"} className={cn(!person.mic && "is-off")} />
-            <Fa icon={person.cam ? "video" : "video-slash"} className={cn(!person.cam && "is-off")} />
+            <Icon name={person.mic ? "mic" : "mic-off"} className={cn(!person.mic && "is-off")} />
+            <Icon name={person.cam ? "video" : "video-off"} className={cn(!person.cam && "is-off")} />
             {!person.local ? (
               <>
-                <small>{person.screenSharing ? "画面共有中" : "接続中"}</small>
-                <small className={cn("mt-peer-quality", person.quality ? `is-${person.quality}` : "is-unknown")} title={person.rttMs !== undefined ? `Round-trip time: ${person.rttMs} ms` : "Connection quality is being measured"}>{person.quality === "good" ? "良好" : person.quality === "fair" ? "普通" : person.quality === "poor" ? "不安定" : "測定中"}{person.rttMs !== undefined ? ` · ${person.rttMs}ms` : ""}</small>
+                <small>{t(person.screenSharing ? "Sharing screen" : "connected")}</small>
+                <small className={cn("mt-peer-quality", person.quality ? `is-${person.quality}` : "is-unknown")} title={person.rttMs !== undefined ? t("Round-trip time: {n} ms", { n: person.rttMs }) : t("Connection quality is being measured")}>{t(person.quality === "good" ? "Good" : person.quality === "fair" ? "Fair" : person.quality === "poor" ? "Unstable" : "Measuring")}{person.rttMs !== undefined ? ` · ${person.rttMs}ms` : ""}</small>
               </>
             ) : null}
           </>
               {!person.local ? (
-                <button type="button" className="mt-dm-open" onClick={() => { setActiveDmPeerId(person.id); setGeminiActive(false); props.onViewChange("chat"); }} aria-label={`Message ${person.name}`} title="個別メッセージ">
-                  <Fa icon="message" />
+                <button type="button" className="mt-dm-open" onClick={() => { setActiveDmPeerId(person.id); setGeminiActive(false); props.onViewChange("chat"); }} aria-label={t("Message {name}", { name: person.name })} title={t("Direct message")}>
+                  <Icon name="message" />
                   {person.unreadCount > 0 ? <span className="mt-dm-unread">{person.unreadCount > 99 ? "99+" : person.unreadCount}</span> : null}
                 </button>
               ) : null}
@@ -639,12 +650,12 @@ export function ChatWindow(props: ChatWindowProps) {
           ))}
         </ul>
         {connected.length === 0 ? (
-          <p className="mt-hint">招待リンクを共有して参加者を追加できます。</p>
+          <p className="mt-hint">{t("Share the invite link to add people.")}</p>
         ) : null}
       </aside>
 
       <Resizer
-        label="Resize participants list"
+        label={t("Resize participants list")}
         className="mt-split-resizer"
         width={sidebarWidth}
         min={220}
@@ -659,36 +670,36 @@ export function ChatWindow(props: ChatWindowProps) {
         ) : view === "whiteboard" ? (
           <section className="mt-whiteboard-panel">
             <header className="mt-msger-header">
-              <div><span className="mt-label">COLLABORATION</span><h3>共有ホワイトボード</h3></div>
+              <div><span className="mt-label">{t("Collaboration")}</span><h3>{t("Shared whiteboard")}</h3></div>
               <div className="mt-whiteboard-header-actions">
-                <button type="button" onClick={exportWhiteboard} title="SVGで保存" aria-label="Export whiteboard"><Fa icon="download" /></button>
-                <button type="button" onClick={props.onUndoWhiteboard} title="最後の自分の描画を取り消す" aria-label="Undo last stroke"><Fa icon="rotate-left" /></button>
-                <button type="button" onClick={() => { if (window.confirm("ホワイトボードを全員分消去しますか？")) props.onClearWhiteboard(); }} title="ボードを消去" aria-label="Clear whiteboard"><Fa icon="trash" /></button>
-                <button type="button" className="mt-narrow-only" onClick={() => props.onViewChange("people")} aria-label="Show participants"><Fa icon="users" /></button>
+                <button type="button" onClick={exportWhiteboard} title={t("Save as SVG")} aria-label={t("Save as SVG")}><Icon name="download" /></button>
+                <button type="button" onClick={props.onUndoWhiteboard} title={t("Undo my last stroke")} aria-label={t("Undo my last stroke")}><Icon name="undo" /></button>
+                <button type="button" onClick={() => { if (window.confirm(t("Clear the whiteboard for everyone?"))) props.onClearWhiteboard(); }} title={t("Clear board")} aria-label={t("Clear board")}><Icon name="trash" /></button>
+                <button type="button" className="mt-narrow-only" onClick={() => props.onViewChange("people")} aria-label={t("Show participants")}><Icon name="users" /></button>
               </div>
             </header>
             <div className="mt-whiteboard-tools">
               {([
-                { value: "freehand", label: "ペン" },
-                { value: "line", label: "線" },
-                { value: "rectangle", label: "四角" },
-                { value: "ellipse", label: "円" },
+                { value: "freehand", label: "Pen", icon: "pencil" },
+                { value: "line", label: "Line", icon: "line" },
+                { value: "rectangle", label: "Rectangle", icon: "square" },
+                { value: "ellipse", label: "Ellipse", icon: "circle" },
               ] as const).map((tool) => (
-                <button type="button" key={tool.value} className={cn("mt-whiteboard-shape", whiteboardShape === tool.value && !whiteboardTextMode && "is-active")} onClick={() => { setWhiteboardShape(tool.value); setWhiteboardTextMode(false); setWhiteboardEraserMode(false); }}>{tool.label}</button>
+                <button type="button" key={tool.value} className={cn("mt-whiteboard-shape", whiteboardShape === tool.value && !whiteboardTextMode && "is-active")} onClick={() => { setWhiteboardShape(tool.value); setWhiteboardTextMode(false); setWhiteboardEraserMode(false); }}><Icon name={tool.icon} /> {t(tool.label)}</button>
               ))}
-              <button type="button" className={cn("mt-whiteboard-shape", whiteboardEraserMode && "is-active")} onClick={() => { setWhiteboardEraserMode((value) => !value); setWhiteboardTextMode(false); }} aria-pressed={whiteboardEraserMode} title="消しゴム">消しゴム</button>
-              <button type="button" className={cn("mt-whiteboard-text-toggle", whiteboardTextMode && "is-active")} onClick={() => { setWhiteboardTextMode((value) => !value); setWhiteboardEraserMode(false); }} aria-pressed={whiteboardTextMode} title="テキストを配置">T</button>
-              {whiteboardTextMode ? <input className="mt-whiteboard-text-input" value={whiteboardTextDraft} maxLength={200} onChange={(event) => setWhiteboardTextDraft(event.target.value)} placeholder="配置する文字..." aria-label="Whiteboard text" /> : null}
-              <span>太さ</span>
+              <button type="button" className={cn("mt-whiteboard-shape", whiteboardEraserMode && "is-active")} onClick={() => { setWhiteboardEraserMode((value) => !value); setWhiteboardTextMode(false); }} aria-pressed={whiteboardEraserMode} title={t("Eraser")}><Icon name="eraser" /> {t("Eraser")}</button>
+              <button type="button" className={cn("mt-whiteboard-text-toggle", whiteboardTextMode && "is-active")} onClick={() => { setWhiteboardTextMode((value) => !value); setWhiteboardEraserMode(false); }} aria-pressed={whiteboardTextMode} title={t("Place text")} aria-label={t("Place text")}><Icon name="text" /></button>
+              {whiteboardTextMode ? <input className="mt-whiteboard-text-input" value={whiteboardTextDraft} maxLength={200} onChange={(event) => setWhiteboardTextDraft(event.target.value)} placeholder={t("Text to place...")} aria-label={t("Text to place...")} /> : null}
+              <span>{t("Width")}</span>
               {[2, 5, 8, 12].map((width) => <button type="button" key={width} className={cn("mt-whiteboard-shape", whiteboardWidth === width && "is-active")} onClick={() => setWhiteboardWidth(width)}>{width}px</button>)}
-              <button type="button" className={cn("mt-whiteboard-shape", whiteboardGridVisible && "is-active")} onClick={() => setWhiteboardGridVisible((value) => !value)} title="グリッド表示切替">グリッド</button>
-              <label className="mt-whiteboard-fill-toggle"><input type="checkbox" checked={whiteboardFillEnabled} onChange={(event) => setWhiteboardFillEnabled(event.target.checked)} /> 塗りつぶし</label>
-              <span>ペンの色</span>
+              <button type="button" className={cn("mt-whiteboard-shape", whiteboardGridVisible && "is-active")} onClick={() => setWhiteboardGridVisible((value) => !value)} title={t("Toggle grid")}><Icon name="grid" /> {t("Grid")}</button>
+              <label className="mt-whiteboard-fill-toggle"><input type="checkbox" checked={whiteboardFillEnabled} onChange={(event) => setWhiteboardFillEnabled(event.target.checked)} /> <Icon name="fill" /> {t("Fill")}</label>
+              <span>{t("Pen color")}</span>
               {WHITEBOARD_COLORS.map((color) => (
-                <button type="button" key={color} className={cn("mt-whiteboard-color", whiteboardColor === color && "is-selected")} style={{ background: color }} onClick={() => setWhiteboardColor(color)} aria-label={`Pen color ${color}`} aria-pressed={whiteboardColor === color} />
+                <button type="button" key={color} className={cn("mt-whiteboard-color", whiteboardColor === color && "is-selected")} style={{ background: color }} onClick={() => setWhiteboardColor(color)} aria-label={`${t("Pen color")} ${color}`} aria-pressed={whiteboardColor === color} />
               ))}
             </div>
-            <svg ref={whiteboardRef} className="mt-whiteboard-canvas" viewBox="0 0 1000 600" preserveAspectRatio="none" onPointerDown={startWhiteboardDraw} onPointerMove={moveWhiteboardDraw} onPointerUp={finishWhiteboardDraw} onPointerCancel={() => setDraftStroke(null)} onPointerLeave={() => props.onWhiteboardCursor(0, 0, false)} aria-label="Shared whiteboard drawing area">
+            <svg ref={whiteboardRef} className="mt-whiteboard-canvas" viewBox="0 0 1000 600" preserveAspectRatio="none" onPointerDown={startWhiteboardDraw} onPointerMove={moveWhiteboardDraw} onPointerUp={finishWhiteboardDraw} onPointerCancel={() => setDraftStroke(null)} onPointerLeave={() => props.onWhiteboardCursor(0, 0, false)} aria-label={t("Shared whiteboard drawing area")}>
               <defs>
                 <pattern id="mt-whiteboard-grid" width="32" height="32" patternUnits="userSpaceOnUse">
                   <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#ffffff12" strokeWidth="1" />
@@ -714,7 +725,7 @@ export function ChatWindow(props: ChatWindowProps) {
                 return <polyline points={draftStroke.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke={whiteboardColor} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />;
               })() : null}
               {props.whiteboardCursors.map((cursor) => {
-                const peerName = peers.find((peer) => peer.id === cursor.peerId)?.name ?? "参加者";
+                const peerName = peers.find((peer) => peer.id === cursor.peerId)?.name ?? t("Participant");
                 return (
                   <g key={cursor.peerId} className="mt-whiteboard-remote-cursor">
                     <circle cx={cursor.x} cy={cursor.y} r="8" fill="#6ee7b7" stroke="#111216" strokeWidth="3" vectorEffect="non-scaling-stroke" />
@@ -723,29 +734,29 @@ export function ChatWindow(props: ChatWindowProps) {
                 );
               })}
             </svg>
-            <footer>描画内容は接続中の参加者にリアルタイム共有されます。</footer>
+            <footer>{t("Drawings are shared with connected participants in real time.")}</footer>
           </section>
         ) : view === "notes" ? (
           <section className="mt-shared-notes-panel">
             <header className="mt-msger-header">
-              <div><span className="mt-label">COLLABORATION</span><h3>共同メモ</h3></div>
-              <button type="button" className="mt-narrow-only" onClick={() => props.onViewChange("people")} aria-label="Show participants"><Fa icon="users" /></button>
-              <button type="button" className="mt-notes-export" onClick={exportSharedNotes} disabled={!notesDraft.trim()} aria-label="Download shared notes" title="メモをダウンロード"><Fa icon="download" /></button>
+              <div><span className="mt-label">{t("Collaboration")}</span><h3>{t("Shared notes")}</h3></div>
+              <button type="button" className="mt-narrow-only" onClick={() => props.onViewChange("people")} aria-label={t("Show participants")}><Icon name="users" /></button>
+              <button type="button" className="mt-notes-export" onClick={exportSharedNotes} disabled={!notesDraft.trim()} aria-label={t("Download notes")} title={t("Download notes")}><Icon name="download" /></button>
             </header>
-            <p>ここに書いた内容は、接続中の参加者に自動で共有されます。</p>
-            <textarea value={notesDraft} maxLength={10_000} onChange={(event) => setNotesDraft(event.target.value)} placeholder="会議のメモ、決定事項、次のアクション..." aria-label="Shared meeting notes" />
-            <footer><span>共同メモ · 自動同期</span><span>{notesDraft.length.toLocaleString()} / 10,000</span></footer>
+            <p>{t("Anything written here is shared automatically with connected participants.")}</p>
+            <textarea value={notesDraft} maxLength={10_000} onChange={(event) => setNotesDraft(event.target.value)} placeholder={t("Meeting notes, decisions, next actions...")} aria-label={t("Shared notes")} />
+            <footer><span>{t("Shared notes · auto sync")}</span><span>{notesDraft.length.toLocaleString()} / 10,000</span></footer>
           </section>
         ) : (
           <>
         <header className="mt-msger-header" onPointerDown={drag}>
           <div>
             <span className="mt-label">{t("Chat")}</span>
-            <h3>{activeDmPeerId ? activeDmPeer?.name ?? "個別メッセージ" : t("Everyone")}</h3>
-            {activeDmPeer?.isTyping ? <small className="mt-typing-indicator">入力中...</small> : null}
+            <h3>{activeDmPeerId ? activeDmPeer?.name ?? t("Direct message") : t("Everyone")}</h3>
+            {activeDmPeer?.isTyping ? <small className="mt-typing-indicator">{t("Typing...")}</small> : null}
           </div>
           {activeDmPeerId ? (
-            <button type="button" className="mt-dm-back" onClick={() => setActiveDmPeerId(null)} aria-label="Back to room chat" title="ルームチャットに戻る"><Fa icon="arrow-left" /></button>
+            <button type="button" className="mt-dm-back" onClick={() => setActiveDmPeerId(null)} aria-label={t("Back to room chat")} title={t("Back to room chat")}><Icon name="arrow-left" /></button>
           ) : null}
           <button
             type="button"
@@ -753,7 +764,7 @@ export function ChatWindow(props: ChatWindowProps) {
             onClick={() => props.onViewChange("people")}
             aria-label={t("Show participants")}
           >
-            <Fa icon="users" />
+            <Icon name="users" />
           </button>
           <button
             type="button"
@@ -762,28 +773,28 @@ export function ChatWindow(props: ChatWindowProps) {
               setMaximized(false);
               props.onDockedChange(!docked);
             }}
-            aria-label={docked ? "Unpin chat" : "Pin chat to the side"}
+            aria-label={t(docked ? "Unpin chat" : "Pin chat to the side")}
             aria-pressed={docked}
           >
-            <Fa icon="map-pin" />
+            <Icon name="pin" />
           </button>
           {!docked ? (
             <button
               type="button"
               className="mt-wide-only"
               onClick={() => setMaximized((value) => !value)}
-              aria-label={maximized ? "Restore chat size" : "Maximize chat"}
+              aria-label={t(maximized ? "Restore chat size" : "Maximize chat")}
             >
-              <Fa icon={maximized ? "window-restore" : "window-maximize"} />
+              <Icon name={maximized ? "restore" : "maximize"} />
             </button>
           ) : null}
           <button
             type="button"
             onClick={() => { setSearchOpen((value) => !value); setSearchQuery(""); }}
-            aria-label="Search messages"
+            aria-label={t("Search messages")}
             aria-expanded={searchOpen}
           >
-            <Fa icon="magnifying-glass" />
+            <Icon name="search" />
           </button>
           <button
             type="button"
@@ -791,15 +802,15 @@ export function ChatWindow(props: ChatWindowProps) {
             aria-label={t("Chat options")}
             aria-expanded={menuOpen}
           >
-            <Fa icon="ellipsis-vertical" />
+            <Icon name="more" />
           </button>
           <button type="button" onClick={props.onClose} aria-label={t("Close chat")}>
-            <Fa icon="xmark" />
+            <Icon name="close" />
           </button>
           {menuOpen ? (
             <div className="mt-menu">
               <button type="button" onClick={save} disabled={threadMessages.length === 0}>
-                <Fa icon="floppy-disk" /> {t("Save all messages")}
+                <Icon name="save" /> {t("Save all messages")}
               </button>
               <button
                 type="button"
@@ -810,7 +821,7 @@ export function ChatWindow(props: ChatWindowProps) {
                   setMenuOpen(false);
                 }}
               >
-                <Fa icon="trash" /> {t("Clear all messages")}
+                <Icon name="trash" /> {t("Clear all messages")}
               </button>
             </div>
           ) : null}
@@ -818,34 +829,34 @@ export function ChatWindow(props: ChatWindowProps) {
 
         {searchOpen ? (
           <div className="mt-chat-search">
-            <Fa icon="magnifying-glass" />
+            <Icon name="search" />
             <input
               autoFocus
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="メッセージを検索..."
-              aria-label="Search messages"
+              placeholder={t("Search messages")}
+              aria-label={t("Search messages")}
             />
-            {searchQuery ? <small>{filteredMessages.length} 件</small> : null}
-            <button type="button" onClick={() => { setSearchOpen(false); setSearchQuery(""); }} aria-label="Close search"><Fa icon="xmark" /></button>
+            {searchQuery ? <small>{t("{n} results", { n: filteredMessages.length })}</small> : null}
+            <button type="button" onClick={() => { setSearchOpen(false); setSearchQuery(""); }} aria-label={t("Close search")}><Icon name="close" /></button>
           </div>
         ) : null}
         {!activeDmPeerId && pinnedMessage ? (
           <div className="mt-pinned-banner">
-            <Fa icon="thumbtack" />
-            <div><strong>固定メッセージ</strong><span>{pinnedMessage.body || pinnedMessage.attachmentName || "添付コンテンツ"}</span></div>
-            <button type="button" onClick={() => props.onPin(pinnedMessage.id, false)} aria-label="Unpin message" title="固定を解除"><Fa icon="xmark" /></button>
+            <Icon name="pin" />
+            <div><strong>{t("Pinned message")}</strong><span>{pinnedMessage.body || pinnedMessage.attachmentName || t("Attachment")}</span></div>
+            <button type="button" onClick={() => props.onPin(pinnedMessage.id, false)} aria-label={t("Unpin message")} title={t("Unpin message")}><Icon name="close" /></button>
           </div>
         ) : null}
         <div ref={listRef} className="mt-messages" aria-live="polite">
           {threadMessages.length === 0 ? (
             <div className="mt-empty">
-              <Fa icon="comments" />
+              <Icon name="chat" />
               <h5>{t("Start Conversation")}</h5>
               <p>{t("There are no messages here yet. Start a conversation by sending a message.")}</p>
             </div>
           ) : filteredMessages.length === 0 ? (
-            <div className="mt-empty"><Fa icon="magnifying-glass" /><h5>見つかりません</h5><p>検索条件に一致するメッセージはありません。</p></div>
+            <div className="mt-empty"><Icon name="search" /><h5>{t("Not found")}</h5><p>{t("No messages match your search.")}</p></div>
           ) : (
             filteredMessages.map((message) => (
               <article key={message.id} className={message.isRemote ? "mt-msg" : "mt-msg is-mine"}>
@@ -856,22 +867,22 @@ export function ChatWindow(props: ChatWindowProps) {
                   <div className="mt-msg-info">
                     <strong>{message.author}</strong>
                     <time>{message.sentAt}</time>
-                    {!message.isRemote && message.directPeerId ? <small className="mt-dm-receipt">{message.receiptStatus === "read" ? "既読" : message.receiptStatus === "delivered" ? "配信済み" : "送信済み"}</small> : null}
-                    <button type="button" className="mt-copy-message" onClick={() => void copyMessage(message)} aria-label="Copy message" title="コピー">
-                      <Fa icon={copiedMessageId === message.id ? "check" : "copy"} />
+                    {!message.isRemote && message.directPeerId ? <small className="mt-dm-receipt">{t(message.receiptStatus === "read" ? "Read" : message.receiptStatus === "delivered" ? "Delivered" : "Sent")}</small> : null}
+                    <button type="button" className="mt-copy-message" onClick={() => void copyMessage(message)} aria-label={t("Copy message")} title={t("Copy message")}>
+                      <Icon name={copiedMessageId === message.id ? "check" : "copy"} />
                     </button>
                     {!message.isRemote ? (
-                      <button type="button" className="mt-delete-message" onClick={() => { if (window.confirm("このメッセージを削除しますか？")) { props.onDelete(message.id, message.directPeerId); if (editingMessageId === message.id) { setEditingMessageId(null); setDraft(""); } } }} aria-label="Delete message" title="削除">
-                        <Fa icon="trash" />
+                      <button type="button" className="mt-delete-message" onClick={() => { if (window.confirm(t("Delete this message?"))) { props.onDelete(message.id, message.directPeerId); if (editingMessageId === message.id) { setEditingMessageId(null); setDraft(""); } } }} aria-label={t("Delete message")} title={t("Delete message")}>
+                        <Icon name="trash" />
                       </button>
                     ) : null}
-                    {!message.directPeerId ? <button type="button" className={cn("mt-pin-message", message.isPinned && "is-pinned")} onClick={() => props.onPin(message.id, !message.isPinned)} aria-label={message.isPinned ? "Unpin message" : "Pin message"} title={message.isPinned ? "固定を解除" : "メッセージを固定"}><Fa icon="thumbtack" /></button> : null}
-                    {message.editedAt ? <small className="mt-message-edited">編集済み</small> : null}
+                    {!message.directPeerId ? <button type="button" className={cn("mt-pin-message", message.isPinned && "is-pinned")} onClick={() => props.onPin(message.id, !message.isPinned)} aria-label={t(message.isPinned ? "Unpin message" : "Pin message")} title={t(message.isPinned ? "Unpin message" : "Pin message")}><Icon name="pin" /></button> : null}
+                    {message.editedAt ? <small className="mt-message-edited">{t("Edited")}</small> : null}
                     {!message.isRemote && message.body && !message.poll && !message.gifUrl && !message.attachmentUrl ? (
-                      <button type="button" className="mt-edit-message" onClick={() => { setEditingMessageId(message.id); setDraft(message.body); setReplyingTo(null); }} aria-label="Edit message" title="編集"><Fa icon="pen" /></button>
+                      <button type="button" className="mt-edit-message" onClick={() => { setEditingMessageId(message.id); setDraft(message.body); setReplyingTo(null); }} aria-label={t("Edit message")} title={t("Edit message")}><Icon name="pencil" /></button>
                     ) : null}
-                    <button type="button" className="mt-reply-button" onClick={() => setReplyingTo({ author: message.author, body: message.body || message.attachmentName || "メディア" })} aria-label={`Reply to ${message.author}`} title="返信">
-                      <Fa icon="reply" />
+                    <button type="button" className="mt-reply-button" onClick={() => setReplyingTo({ author: message.author, body: message.body || message.attachmentName || t("Media") })} aria-label={t("Reply to {name}", { name: message.author })} title={t("Reply")}>
+                      <Icon name="reply" />
                     </button>
                   </div>
                   {message.replyTo ? <blockquote className="mt-chat-reply-reference"><strong>{message.replyTo.author}</strong><span>{message.replyTo.body}</span></blockquote> : null}
@@ -887,23 +898,23 @@ export function ChatWindow(props: ChatWindowProps) {
                           <button type="button" key={index} className={cn("mt-poll-option", selected && "is-selected")} onClick={() => props.onVotePoll(message.id, index)} aria-pressed={selected}>
                             <span className="mt-poll-option-label">{option}</span>
                             <span className="mt-poll-meter"><span style={{ width: `${percent}%` }} /></span>
-                            <small>{count}票 · {percent}%</small>
+                            <small>{t("{n} votes", { n: count })} · {percent}%</small>
                           </button>
                         );
                       })}
-                      <small className="mt-poll-total">{message.poll.votes.length} 票</small>
+                      <small className="mt-poll-total">{t("{n} votes", { n: message.poll.votes.length })}</small>
                     </div>
                   ) : null}
                   {message.gifUrl ? <img className="mt-chat-gif" src={message.gifUrl} alt={message.body || "GIF"} loading="lazy" /> : null}
-                  {message.attachmentUrl ? <a className="mt-chat-file" href={message.attachmentUrl} download={message.attachmentName || "shared-file"}><Fa icon="file-arrow-down" /> <span>{message.attachmentName}</span><small>{message.attachmentSize ? `${(message.attachmentSize / 1024).toFixed(1)} KB` : ""}</small></a> : null}
+                  {message.attachmentUrl ? <a className="mt-chat-file" href={message.attachmentUrl} download={message.attachmentName || "shared-file"}><Icon name="file-download" /> <span>{message.attachmentName}</span><small>{message.attachmentSize ? `${(message.attachmentSize / 1024).toFixed(1)} KB` : ""}</small></a> : null}
                   {!message.poll && !message.gifUrl && !message.attachmentUrl && message.body ? <MessageContent body={message.body} /> : null}
                   <div className="mt-message-reactions">
                     {REACTION_EMOJIS.map((emoji) => {
                       const count = message.reactions?.filter((reaction) => reaction.emoji === emoji).length ?? 0;
                       const selected = message.reactions?.some((reaction) => reaction.peerId === "local" && reaction.emoji === emoji) ?? false;
                       return (
-                        <button type="button" key={emoji} className={cn("mt-reaction", selected && "is-selected")} onClick={() => props.onReact(message.id, emoji, message.directPeerId)} aria-label={`React ${emoji}${count ? `, ${count} reactions` : ""}`} aria-pressed={selected}>
-                          <span>{emoji}</span>{count ? <small>{count}</small> : null}
+                        <button type="button" key={emoji} className={cn("mt-reaction", selected && "is-selected")} onClick={() => props.onReact(message.id, emoji, message.directPeerId)} aria-label={`${t(REACTION_ICONS[emoji]?.[1] ?? emoji)}${count ? ` (${count})` : ""}`} title={t(REACTION_ICONS[emoji]?.[1] ?? emoji)} aria-pressed={selected}>
+                          <Icon name={REACTION_ICONS[emoji]?.[0] ?? "smile"} />{count ? <small>{count}</small> : null}
                         </button>
                       );
                     })}
@@ -918,9 +929,9 @@ export function ChatWindow(props: ChatWindowProps) {
           <div className="mt-gif-picker">
             <form onSubmit={(event) => { event.preventDefault(); void searchGifs(); }}>
               <input value={gifQuery} onChange={(event) => setGifQuery(event.target.value)} placeholder={t("Search GIFs...")} aria-label={t("Search GIFs...")} />
-              <button type="submit" disabled={gifLoading || !gifQuery.trim()}>{gifLoading ? t("Searching...") : t("Search")}</button>
+              <button type="submit" disabled={gifLoading || !gifQuery.trim()}><Icon name="search" /> {gifLoading ? t("Searching...") : t("Search")}</button>
             </form>
-            {gifError ? <p className="mt-gif-error">{gifError}</p> : null}
+            {gifError ? <p className="mt-gif-error">{t(gifError)}</p> : null}
             <div className="mt-gif-results">{gifResults.map((gif) => <button type="button" key={gif.id} onClick={() => { props.onSendGif(gif.url, gif.title, activeDmPeerId ?? undefined); setGifOpen(false); }}><img src={gif.preview} alt={gif.title} loading="lazy" /></button>)}</div>
             <small>Powered by KLIPY</small>
           </div>
@@ -940,36 +951,36 @@ export function ChatWindow(props: ChatWindowProps) {
         ) : null}
         {pollOpen ? (
           <div className="mt-poll-builder">
-            <strong>投票を作成</strong>
-            <input value={pollQuestion} maxLength={200} onChange={(event) => setPollQuestion(event.target.value)} placeholder="質問を入力..." aria-label="Poll question" />
+            <strong><Icon name="poll" /> {t("Create a poll")}</strong>
+            <input value={pollQuestion} maxLength={200} onChange={(event) => setPollQuestion(event.target.value)} placeholder={t("Ask a question...")} aria-label={t("Ask a question...")} />
             {pollOptions.map((option, index) => (
               <div key={index} className="mt-poll-builder-option">
-                <input value={option} maxLength={80} onChange={(event) => setPollOptions((items) => items.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} placeholder={`選択肢 ${index + 1}`} aria-label={`Poll option ${index + 1}`} />
-                {pollOptions.length > 2 ? <button type="button" onClick={() => setPollOptions((items) => items.filter((_, itemIndex) => itemIndex !== index))} aria-label="Remove option"><Fa icon="xmark" /></button> : null}
+                <input value={option} maxLength={80} onChange={(event) => setPollOptions((items) => items.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} placeholder={t("Option {n}", { n: index + 1 })} aria-label={t("Option {n}", { n: index + 1 })} />
+                {pollOptions.length > 2 ? <button type="button" onClick={() => setPollOptions((items) => items.filter((_, itemIndex) => itemIndex !== index))} aria-label={t("Remove option")}><Icon name="close" /></button> : null}
               </div>
             ))}
             <div className="mt-poll-builder-actions">
-              <button type="button" disabled={pollOptions.length >= 4} onClick={() => setPollOptions((items) => [...items, ""])}>選択肢を追加</button>
-              <button type="button" className="is-primary" disabled={!pollQuestion.trim() || pollOptions.filter((item) => item.trim()).length < 2} onClick={() => { props.onCreatePoll(pollQuestion, pollOptions.filter((item) => item.trim())); setPollOpen(false); setPollQuestion(""); setPollOptions(["", ""]); }}>投票を送信</button>
-              <button type="button" onClick={() => setPollOpen(false)}>キャンセル</button>
+              <button type="button" disabled={pollOptions.length >= 4} onClick={() => setPollOptions((items) => [...items, ""])}><Icon name="plus" /> {t("Add option")}</button>
+              <button type="button" className="is-primary" disabled={!pollQuestion.trim() || pollOptions.filter((item) => item.trim()).length < 2} onClick={() => { props.onCreatePoll(pollQuestion, pollOptions.filter((item) => item.trim())); setPollOpen(false); setPollQuestion(""); setPollOptions(["", ""]); }}><Icon name="send" /> {t("Send poll")}</button>
+              <button type="button" onClick={() => setPollOpen(false)}><Icon name="close" /> {t("Cancel")}</button>
             </div>
           </div>
         ) : null}
         {editingMessageId ? (
           <div className="mt-chat-editing">
-            <strong>メッセージを編集中</strong>
-            <button type="button" onClick={() => { setEditingMessageId(null); setDraft(""); }} aria-label="Cancel edit"><Fa icon="xmark" /></button>
+            <strong>{t("Editing message")}</strong>
+            <button type="button" onClick={() => { setEditingMessageId(null); setDraft(""); }} aria-label={t("Cancel edit")}><Icon name="close" /></button>
           </div>
         ) : null}
         {replyingTo ? (
           <div className="mt-chat-replying">
-            <div><strong>{replyingTo.author} に返信</strong><span>{replyingTo.body}</span></div>
-            <button type="button" onClick={() => setReplyingTo(null)} aria-label="Cancel reply"><Fa icon="xmark" /></button>
+            <div><strong>{t("Reply to {name}", { name: replyingTo.author })}</strong><span>{replyingTo.body}</span></div>
+            <button type="button" onClick={() => setReplyingTo(null)} aria-label={t("Cancel reply")}><Icon name="close" /></button>
           </div>
         ) : null}
         {props.fileTransferProgress !== undefined && props.fileTransferProgress !== null ? (
           <div className="mt-file-progress" role="status" aria-live="polite">
-            <div><span>{props.fileTransferProgress >= 100 ? "ファイル送信完了" : "ファイル送信中..."}</span><strong>{props.fileTransferProgress}%</strong></div>
+            <div><span>{t(props.fileTransferProgress >= 100 ? "File sent" : "Sending file...")}</span><strong>{props.fileTransferProgress}%</strong></div>
             <progress value={props.fileTransferProgress} max={100} />
           </div>
         ) : null}
@@ -1000,16 +1011,16 @@ export function ChatWindow(props: ChatWindowProps) {
               }
             }}
           />
-          <button type="button" className="mt-attach-button" onClick={() => setGifOpen((value) => !value)} aria-label={t("GIF")} aria-expanded={gifOpen}><span>GIF</span></button>
-          {!activeDmPeerId ? <button type="button" className="mt-attach-button" onClick={() => setPollOpen((value) => !value)} aria-label="Create poll" aria-expanded={pollOpen}><Fa icon="chart-bar" /></button> : null}
-          <button type="button" className="mt-attach-button" onClick={() => fileInputRef.current?.click()} aria-label={t("Share file")} title={activeDmPeerId ? "個別にファイルを送信" : t("Share file")}><Fa icon="paperclip" /></button>
+          <button type="button" className="mt-attach-button" onClick={() => setGifOpen((value) => !value)} aria-label={t("GIF")} aria-expanded={gifOpen}><Icon name="gif" /></button>
+          {!activeDmPeerId ? <button type="button" className="mt-attach-button" onClick={() => setPollOpen((value) => !value)} aria-label={t("Create a poll")} title={t("Create a poll")} aria-expanded={pollOpen}><Icon name="poll" /></button> : null}
+          <button type="button" className="mt-attach-button" onClick={() => fileInputRef.current?.click()} aria-label={t("Share file")} title={t(activeDmPeerId ? "Send a file privately" : "Share file")}><Icon name="paperclip" /></button>
           <button
             type="button"
             onClick={() => setEmojiOpen((value) => !value)}
             aria-label={t("Emoji")}
             aria-expanded={emojiOpen}
           >
-            <Fa icon="face-smile" />
+            <Icon name="smile" />
           </button>
           <button
             type="button"
@@ -1018,7 +1029,7 @@ export function ChatWindow(props: ChatWindowProps) {
             disabled={!draft.trim()}
             aria-label={t("Send message")}
           >
-            <Fa icon="paper-plane" />
+            <Icon name="send" />
           </button>
         </div>
           </>

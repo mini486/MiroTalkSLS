@@ -37,8 +37,19 @@ import { createDefaultSettings, type AppSettings } from "@/lib/settings";
 import { hasTurnServer, parseIceServers, stringifyIceServers } from "@/lib/webrtc/config";
 import type { LocalMediaController } from "@/hooks/use-local-media";
 import { useLanguage } from "@/lib/language";
+import { AudioPanel } from "./audio-panel";
+import { Icon, type IconName } from "./icon";
 
 export type SettingsTab = "language" | "signaling" | "webrtc" | "diagnostics" | "audio" | "video";
+
+const TABS: ReadonlyArray<readonly [SettingsTab, string, IconName]> = [
+  ["language", "Language", "language"],
+  ["signaling", "Signaling", "signal"],
+  ["webrtc", "WebRTC", "wifi"],
+  ["audio", "Audio", "audio"],
+  ["video", "Video", "video"],
+  ["diagnostics", "Diagnostics", "activity"],
+];
 
 interface SettingsDialogProps {
   open: boolean;
@@ -121,10 +132,10 @@ export function SettingsDialog({
       };
       const selectedEndpoints = endpoints[draft.adapter];
       if (selectedEndpoints.length === 0) {
-        throw new Error(t("Add at least one endpoint for the selected adapter."));
+        throw new Error("Add at least one endpoint for the selected adapter.");
       }
       if (selectedEndpoints.some((endpoint) => !isWebSocketEndpoint(endpoint))) {
-        throw new Error(t("Every selected adapter endpoint must use ws:// or wss://."));
+        throw new Error("Every selected adapter endpoint must use ws:// or wss://.");
       }
       const iceServers = parseIceServers(draft.iceText);
       onSave({
@@ -173,13 +184,13 @@ export function SettingsDialog({
         </DialogHeader>
 
         <Tabs value={tab} onValueChange={(value) => setTab(value as SettingsTab)} className="mt-2">
-          <TabsList className="grid h-11 w-full grid-cols-6 bg-secondary">
-            <TabsTrigger value="language" className="data-[state=active]:bg-background">{t("Language")}</TabsTrigger>
-            <TabsTrigger value="signaling" className="data-[state=active]:bg-background">{t("Signaling")}</TabsTrigger>
-            <TabsTrigger value="webrtc" className="data-[state=active]:bg-background">{t("WebRTC")}</TabsTrigger>
-            <TabsTrigger value="audio" className="data-[state=active]:bg-background">{t("Audio")}</TabsTrigger>
-            <TabsTrigger value="video" className="data-[state=active]:bg-background">{t("Video")}</TabsTrigger>
-            <TabsTrigger value="diagnostics" className="data-[state=active]:bg-background">{t("Diagnostics")}</TabsTrigger>
+          <TabsList className="grid h-auto w-full grid-cols-6 bg-secondary">
+            {TABS.map(([value, label, icon]) => (
+              <TabsTrigger key={value} value={value} title={t(label)} className="flex-col gap-1 px-1 py-1.5 data-[state=active]:bg-background">
+                <Icon name={icon} />
+                <span className="max-w-full truncate text-[11px]">{t(label)}</span>
+              </TabsTrigger>
+            ))}
           </TabsList>
 
           <TabsContent value="language" className="space-y-4 pt-4">
@@ -200,7 +211,7 @@ export function SettingsDialog({
             <div className="rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm leading-6 text-foreground">
               <div className="flex items-center gap-2 font-medium text-warning">
                 <RadioTower className="h-4 w-4" />
-                WebTorrent signaling is implemented
+                {t("WebTorrent signaling is implemented")}
               </div>
               <p className="mt-2 text-muted-foreground">
                 {t("WebTorrent tracker announce/offer/answer and WebRTC data channels are enabled. Nostr and MQTT adapters are not implemented yet. The endpoint probe checks only whether a WebSocket can open; it does not verify tracker protocol support.")}
@@ -226,11 +237,11 @@ export function SettingsDialog({
                   <SelectItem value="mqtt" disabled>{t("MQTT over WebSocket · planned")}</SelectItem>
                 </SelectContent>
               </Select>
-              <p className="text-xs leading-5 text-muted-foreground">{createSignalingAdapter(draft.adapter).description}</p>
+              <p className="text-xs leading-5 text-muted-foreground">{t(createSignalingAdapter(draft.adapter).description)}</p>
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium" htmlFor="signaling-endpoints">
-                {signalingAdapterNames[draft.adapter]} {t("endpoints")}
+                {t(signalingAdapterNames[draft.adapter])} {t("endpoints")}
               </label>
               <Textarea
                 id="signaling-endpoints"
@@ -256,7 +267,7 @@ export function SettingsDialog({
               </Button>
               <Button type="button" variant="ghost" onClick={reset}>
                 <RotateCcw className="h-4 w-4" />
-                Reset defaults
+                {t("Reset defaults")}
               </Button>
             </div>
             {probeResults.length > 0 ? (
@@ -271,7 +282,7 @@ export function SettingsDialog({
                       )}
                       <div className="min-w-0">
                         <p className="break-all font-mono text-xs text-foreground">{result.endpoint}</p>
-                        <p className="mt-1 text-xs leading-5 text-muted-foreground">{result.detail}</p>
+                        <p className="mt-1 text-xs leading-5 text-muted-foreground">{t(result.detail)}</p>
                       </div>
                     </div>
                   </div>
@@ -333,23 +344,12 @@ export function SettingsDialog({
             </label>
           </TabsContent>
 
-          <TabsContent value="audio" className="space-y-5 pt-4">
+          <TabsContent value="audio" className="space-y-4 pt-4">
             <div className="rounded-xl border bg-secondary p-4">
               <p className="text-sm font-medium">{t("Microphone audio processing")}</p>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">{t("Toggle browser-native audio processing. Unsupported browsers may ignore these settings.")}</p>
             </div>
-            <label className="flex items-center justify-between gap-4 rounded-xl border bg-background p-4">
-              <span><strong className="block text-sm font-medium">{t("Noise suppression")}</strong><small className="mt-1 block text-xs text-muted-foreground">{t("Reduce background noise.")}</small></span>
-              <input type="checkbox" className="h-4 w-4 accent-primary" checked={media.noiseSuppressionEnabled} onChange={media.toggleNoiseSuppression} />
-            </label>
-            <label className="flex items-center justify-between gap-4 rounded-xl border bg-background p-4">
-              <span><strong className="block text-sm font-medium">{t("Echo cancellation")}</strong><small className="mt-1 block text-xs text-muted-foreground">{t("Reduce audio feedback from speakers.")}</small></span>
-              <input type="checkbox" className="h-4 w-4 accent-primary" checked={media.echoCancellationEnabled} onChange={media.toggleEchoCancellation} />
-            </label>
-            <label className="flex items-center justify-between gap-4 rounded-xl border bg-background p-4">
-              <span><strong className="block text-sm font-medium">{t("Automatic gain control")}</strong><small className="mt-1 block text-xs text-muted-foreground">{t("Automatically adjust microphone input level.")}</small></span>
-              <input type="checkbox" className="h-4 w-4 accent-primary" checked={media.autoGainControlEnabled} onChange={media.toggleAutoGainControl} />
-            </label>
+            <AudioPanel media={media} />
           </TabsContent>
 
           <TabsContent value="diagnostics" className="space-y-4 pt-4">
@@ -380,10 +380,10 @@ export function SettingsDialog({
           </TabsContent>
         </Tabs>
 
-        {error ? <p className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive" role="alert">{error}</p> : null}
+        {error ? <p className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive" role="alert">{t(error)}</p> : null}
         <DialogFooter className="mt-2">
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>{t("Cancel")}</Button>
-          <Button type="button" onClick={save}>{t("Save settings")}</Button>
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}><Icon name="close" /> {t("Cancel")}</Button>
+          <Button type="button" onClick={save}><Icon name="check" /> {t("Save settings")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

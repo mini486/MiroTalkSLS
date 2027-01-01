@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { getAvatarInitials, getAvatarStyle } from "@/lib/avatar";
-import { Fa } from "./fa";
+import { Icon } from "./icon";
+import { useLanguage } from "@/lib/language";
 
 interface LocalVideoProps {
   stream: MediaStream | null;
@@ -40,6 +41,7 @@ export function LocalVideo({
   onTogglePin,
   className,
 }: LocalVideoProps) {
+  const { t } = useLanguage();
   const videoRef = useRef<HTMLVideoElement>(null);
   const tileRef = useRef<HTMLDivElement>(null);
   const [flipped, setFlipped] = useState(false);
@@ -58,7 +60,7 @@ export function LocalVideo({
           autoPlay
           playsInline
           muted={muted}
-          aria-label={`${label} video`}
+          aria-label={t("{name} video", { name: label })}
           className={cn(
             !showVideo && "is-hidden",
             mirror !== flipped && "-scale-x-100",
@@ -69,7 +71,7 @@ export function LocalVideo({
       {!showVideo ? (
         <div
           className="mt-avatar"
-          aria-label="Camera is off"
+          aria-label={t("Camera is off")}
           style={!avatarUrl ? getAvatarStyle(label) : undefined}
         >
           {avatarUrl ? <img src={avatarUrl} alt="" /> : getAvatarInitials(label)}
@@ -80,47 +82,47 @@ export function LocalVideo({
           <button
             type="button"
             onClick={onTogglePin}
-            aria-label={pinned ? "Unpin video" : "Pin video"}
+            aria-label={t(pinned ? "Unpin video" : "Pin video")}
             aria-pressed={pinned}
           >
-            <Fa icon="map-pin" />
+            <Icon name="pin" />
           </button>
         ) : null}
         <button
           type="button"
           onClick={() => setFlipped((value) => !value)}
-          aria-label="Mirror video"
+          aria-label={t("Mirror video")}
         >
-          <Fa icon="arrow-right-arrow-left" />
+          <Icon name="mirror" />
         </button>
         <button
           type="button"
-          aria-label="Full screen"
+          aria-label={t("Full screen")}
           onClick={() => {
             if (document.fullscreenElement) void document.exitFullscreen();
             else void tileRef.current?.requestFullscreen?.();
           }}
         >
-          <Fa icon="expand" />
+          <Icon name="expand" />
         </button>
       </div>
       {connectionQuality ? (
         <span
           className={cn("mt-quality-badge", `is-${connectionQuality}`)}
-          title={rttMs !== undefined ? `Connection round-trip time: ${rttMs} ms` : "Connection quality is being measured"}
+          title={rttMs !== undefined ? t("Round-trip time: {n} ms", { n: rttMs }) : t("Connection quality is being measured")}
         >
           <span className="mt-quality-dot" />
-          {connectionQuality === "good" ? "良好" : connectionQuality === "fair" ? "普通" : connectionQuality === "poor" ? "不安定" : "測定中"}
+          {t(connectionQuality === "good" ? "Good" : connectionQuality === "fair" ? "Fair" : connectionQuality === "poor" ? "Unstable" : "Measuring")}
         </span>
       ) : null}
-      {handRaised ? <span className="mt-hand-raised" title="Raised hand" aria-label="Raised hand">✋</span> : null}
-      {screenSharing ? <span className="mt-share-badge"><Fa icon="desktop" /> 画面共有</span> : null}
+      {handRaised ? <span className="mt-hand-raised" title={t("Raised hand")} aria-label={t("Raised hand")}><Icon name="hand" /></span> : null}
+      {screenSharing ? <span className="mt-share-badge"><Icon name="screen" /> {t("Screen share")}</span> : null}
       {micOff ? (
-        <span className="mt-badge" title="Microphone off">
-          <Fa icon="microphone-slash" />
+        <span className="mt-badge" title={t("Microphone off")}>
+          <Icon name="mic-off" />
         </span>
       ) : null}
-      <span className="mt-name">{label}{activeSpeaker ? <span className="mt-speaking-indicator" aria-label="Speaking"> · Speaking</span> : null}</span>
+      <span className="mt-name">{label}{activeSpeaker ? <span className="mt-speaking-indicator" > · {t("Speaking")}</span> : null}</span>
     </div>
   );
 }

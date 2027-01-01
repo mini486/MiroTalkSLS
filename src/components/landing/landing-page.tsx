@@ -1,23 +1,23 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Brand } from "@/components/brand";
-import { Fa } from "@/components/meeting/fa";
+import { Icon, type IconName } from "@/components/meeting/icon";
 import { generateRoomCode, isValidRoomCode, normalizeRoomCode } from "@/lib/room-code";
 import { createRoomMetadata } from "@/lib/room-metadata";
 import { useLanguage } from "@/lib/language";
 
-const FEATURES = [
+const FEATURES: ReadonlyArray<readonly [IconName, string, string]> = [
   [
     "user-lock",
     "No account",
     "Pick a room name and join. No download, plug-in or login is required.",
   ],
   ["video", "Video and audio", "Camera and microphone go directly between browsers over WebRTC."],
-  ["desktop", "Screen sharing", "Share a screen or window with everyone in the room."],
-  ["comments", "Chat", "Messages travel over WebRTC data channels and are not stored."],
+  ["screen", "Screen sharing", "Share a screen or window with everyone in the room."],
+  ["chat", "Chat", "Messages travel over WebRTC data channels and are not stored."],
   ["link", "Share a link", "Every room has its own URL. Copy it and send it to your guests."],
-  ["mobile-screen", "Any device", "Works in modern desktop and mobile browsers."],
-] as const;
+  ["mobile", "Any device", "Works in modern desktop and mobile browsers."],
+];
 
 const FAQ = [
   [
@@ -51,7 +51,7 @@ export function LandingPage() {
     event.preventDefault();
     const roomId = normalizeRoomCode(roomInput);
     if (!isValidRoomCode(roomId)) {
-      setError(t("Use 4–64 letters, numbers or hyphens."));
+      setError("Use 4–64 letters, numbers or hyphens.");
       return;
     }
     // Only rooms made from the suggested name are new. Metadata is optional (Supabase).
@@ -66,10 +66,10 @@ export function LandingPage() {
   return (
     <div className="mt-landing">
       <header className="mt-header">
-        <a href="/" aria-label="MiroTalkSLS home">
+        <a href="/" aria-label={t("MiroTalkSLS home")}>
           <Brand />
         </a>
-        <nav aria-label="Primary">
+        <nav aria-label={t("Primary")}>
           <a href="#about">{t("About")}</a>
           <a href="#features">{t("Features")}</a>
           <a href="#faq">{t("FAQ")}</a>
@@ -77,14 +77,15 @@ export function LandingPage() {
             href="https://github.com/mini486/MiroTalkSLS"
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="MiroTalkSLS on GitHub"
+            aria-label={t("MiroTalkSLS on GitHub")}
           >
             <i className="fa-brands fa-github" aria-hidden="true" />
           </a>
           <a href="#roomName" className="mt-cta-link">
-            {t("Start a meeting")}
+            <Icon name="video" /> {t("Start a meeting")}
           </a>
-          <div className="mt-language-switch" role="group" aria-label="Language">
+          <div className="mt-language-switch" role="group" aria-label={t("Language")}>
+            <Icon name="globe" />
             <button type="button" className={language === "en" ? "is-active" : ""} aria-pressed={language === "en"} onClick={() => setLanguage("en")}>EN</button>
             <button type="button" className={language === "ja" ? "is-active" : ""} aria-pressed={language === "ja"} onClick={() => setLanguage("ja")}>日本語</button>
           </div>
@@ -142,16 +143,16 @@ export function LandingPage() {
                     setError(null);
                   }}
                 >
-                  <Fa icon="arrows-rotate" />
+                  <Icon name="refresh" />
                 </button>
               </div>
               <button type="submit" className="mt-primary">
-                {t("Join Room")}
+                <Icon name="login" /> {t("Join Room")}
               </button>
             </div>
             {error ? (
               <p className="mt-notice" role="alert">
-                {error}
+                {t(error)}
               </p>
             ) : null}
             {recentRoom && isValidRoomCode(recentRoom) ? (
@@ -177,7 +178,7 @@ export function LandingPage() {
           <div className="mt-features">
             {FEATURES.map(([icon, title, text]) => (
               <article key={title}>
-                <Fa icon={icon} />
+                <Icon name={icon} />
                 <h3>{t(title)}</h3>
                 <p>{t(text)}</p>
               </article>

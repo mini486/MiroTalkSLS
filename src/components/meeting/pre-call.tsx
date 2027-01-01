@@ -3,8 +3,9 @@ import type { LocalMediaController } from "@/hooks/use-local-media";
 import { cn } from "@/lib/utils";
 import { getAvatarInitials, getAvatarStyle } from "@/lib/avatar";
 import { useLanguage } from "@/lib/language";
+import { AudioPanel } from "./audio-panel";
 import { DeviceSelect } from "./device-select";
-import { Fa } from "./fa";
+import { Icon } from "./icon";
 import type { SettingsTab } from "./settings-dialog";
 
 interface PreCallProps {
@@ -33,7 +34,7 @@ export function PreCall({
   const { t } = useLanguage();
   const [mirror, setMirror] = useState(true);
   const [error, setError] = useState("");
-  const [micLevel, setMicLevel] = useState(0);
+  const [audioOpen, setAudioOpen] = useState(false);
   const { startPreview, stream } = media;
   const micOn = Boolean(stream) && media.audioEnabled;
   const camOn = Boolean(stream) && (media.videoEnabled || media.isScreenSharing);
@@ -44,55 +45,10 @@ export function PreCall({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    const track = stream?.getAudioTracks().find((item) => item.readyState === "live");
-    if (!track || !micOn || typeof window.AudioContext === "undefined") {
-      setMicLevel(0);
-      return;
-    }
-    let context: AudioContext;
-    try {
-      context = new window.AudioContext();
-    } catch {
-      return;
-    }
-    const analyser = context.createAnalyser();
-    analyser.fftSize = 256;
-    analyser.smoothingTimeConstant = 0.65;
-    const source = context.createMediaStreamSource(new MediaStream([track]));
-    source.connect(analyser);
-    const samples = new Uint8Array(analyser.fftSize);
-    let frame = 0;
-    let lastUpdate = 0;
-    const measure = () => {
-      analyser.getByteTimeDomainData(samples);
-      let sum = 0;
-      for (const sample of samples) {
-        const value = (sample - 128) / 128;
-        sum += value * value;
-      }
-      const level = Math.min(100, Math.round(Math.sqrt(sum / samples.length) * 300));
-      const now = performance.now();
-      if (now - lastUpdate > 100) {
-        setMicLevel(level);
-        lastUpdate = now;
-      }
-      frame = window.requestAnimationFrame(measure);
-    };
-    void context.resume().catch(() => undefined);
-    frame = window.requestAnimationFrame(measure);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      source.disconnect();
-      analyser.disconnect();
-      void context.close().catch(() => undefined);
-    };
-  }, [stream, micOn]);
-
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!displayName.trim()) {
-      setError(t("Please enter your name"));
+      setError("Please enter your name");
       return;
     }
     onJoin();
@@ -106,7 +62,7 @@ export function PreCall({
   return (
     <div className="mt-prejoin">
       <form className="mt-prejoin-card" onSubmit={submit}>
-        <h1>MiroTalkSLS</h1>
+        <h1><img src="/mirotalk-sls-mark.png" alt="" className="mt-prejoin-logo" />MiroTalkSLS</h1>
         <p className="mt-room-code">{roomCode}</p>
         <div className="mt-init">
           <div className="mt-init-video">
@@ -126,7 +82,7 @@ export function PreCall({
             {!camOn ? (
               <button type="button" className="mt-init-off" onClick={toggle(media.toggleVideo)}>
                 <span className="mt-avatar">
-                  <Fa icon="video-slash" />
+                  <Icon name="video-off" />
                 </span>
                 <strong>{media.isStarting ? t("Requesting devices…") : t("Camera is off")}</strong>
                 <small>{t("Click to turn on camera")}</small>
@@ -139,63 +95,68 @@ export function PreCall({
                 type="button"
                 className={cn(!micOn && "is-off")}
                 onClick={toggle(media.toggleAudio)}
-                aria-label="Toggle microphone"
+                aria-label={t("Toggle microphone")}
+                title={t("Toggle microphone")}
                 aria-pressed={micOn}
               >
-                <Fa icon={micOn ? "microphone" : "microphone-slash"} />
+                <Icon name={micOn ? "mic" : "mic-off"} />
               </button>
               <button
                 type="button"
                 className={cn(!camOn && "is-off")}
                 onClick={toggle(media.toggleVideo)}
-                aria-label="Toggle camera"
+                aria-label={t("Toggle camera")}
+                title={t("Toggle camera")}
                 aria-pressed={camOn}
                 disabled={media.isScreenSharing}
               >
-                <Fa icon={camOn ? "video" : "video-slash"} />
+                <Icon name={camOn ? "video" : "video-off"} />
               </button>
               <button
                 type="button"
                 onClick={() => setMirror((value) => !value)}
-                aria-label="Toggle video mirror"
+                aria-label={t("Toggle video mirror")}
+                title={t("Toggle video mirror")}
               >
-                <Fa icon="arrow-right-arrow-left" />
+                <Icon name="mirror" />
               </button>
               <button
                 type="button"
                 onClick={() => void media.startScreenShare()}
-                aria-label="Toggle screen sharing"
+                aria-label={t("Toggle screen sharing")}
+                title={t("Toggle screen sharing")}
                 aria-pressed={media.isScreenSharing}
               >
-                <Fa icon="desktop" />
+                <Icon name="screen" />
               </button>
               <button
                 type="button"
                 onClick={() => onOpenSettings("signaling")}
-                aria-label="Settings"
+                aria-label={t("Settings")}
+                title={t("Settings")}
               >
-                <Fa icon="gears" />
+                <Icon name="settings" />
               </button>
-              <button type="button" className="is-exit" onClick={onExit} aria-label="Leave meeting">
-                <Fa icon="right-from-bracket" />
+              <button type="button" className="is-exit" onClick={onExit} aria-label={t("Leave meeting")}
+                title={t("Leave meeting")}>
+                <Icon name="logout" />
               </button>
             </div>
             <DeviceSelect media={media} kind="video" />
-            <DeviceSelect media={media} kind="audio" />
-            <div className="mt-mic-meter" aria-label="Microphone input level">
-              <span>マイク入力</span>
-              <div className="mt-mic-meter-track"><span style={{ width: `${micLevel}%` }} /></div>
-              <small>{micOn ? (micLevel > 5 ? "音声を検出" : "入力待機") : "オフ"}</small>
-            </div>
-            <div className="mt-audio-processing">
-              <label><input type="checkbox" checked={media.noiseSuppressionEnabled} onChange={media.toggleNoiseSuppression} /> ノイズ抑制</label>
-              <label><input type="checkbox" checked={media.echoCancellationEnabled} onChange={media.toggleEchoCancellation} /> エコー除去</label>
-              <label><input type="checkbox" checked={media.autoGainControlEnabled} onChange={media.toggleAutoGainControl} /> 音量自動調整</label>
-            </div>
-            <small className="mt-audio-processing-note">ブラウザが対応している場合に適用されます。</small>
+            <button
+              type="button"
+              className="mt-audio-toggle"
+              onClick={() => setAudioOpen((value) => !value)}
+              aria-expanded={audioOpen}
+            >
+              <Icon name="sliders" />
+              <span>{t("Audio settings")}</span>
+              <Icon name={audioOpen ? "chevron-up" : "chevron-down"} />
+            </button>
+            {audioOpen ? <AudioPanel media={media} /> : null}
             {media.error ? (
               <p className="mt-notice" role="alert">
-                <Fa icon="triangle-exclamation" /> {media.error}
+                <Icon name="warning" /> {t(media.error)}
               </p>
             ) : null}
           </div>
@@ -205,10 +166,10 @@ export function PreCall({
             className="mt-profile-preview"
             style={!profileAvatar ? getAvatarStyle(displayName || "G") : undefined}
           >
-            {profileAvatar ? <img src={profileAvatar} alt="Profile preview" /> : getAvatarInitials(displayName || "G")}
+            {profileAvatar ? <img src={profileAvatar} alt={t("Profile preview")} /> : getAvatarInitials(displayName || "G")}
           </span>
           <label className="mt-profile-upload">
-            <Fa icon="image" /> {profileAvatar ? "Change profile photo" : "Set profile photo"}
+            <Icon name="image" /> {t(profileAvatar ? "Change profile photo" : "Set profile photo")}
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp"
@@ -239,7 +200,7 @@ export function PreCall({
             />
           </label>
           {profileAvatar ? (
-            <button type="button" className="mt-profile-remove" onClick={() => onProfileAvatarChange(null)}>Remove</button>
+            <button type="button" className="mt-profile-remove" onClick={() => onProfileAvatarChange(null)}><Icon name="trash" /> {t("Remove")}</button>
           ) : null}
         </div>
         <label htmlFor="display-name">{t("Display name")}</label>
@@ -255,11 +216,11 @@ export function PreCall({
         />
         {error ? (
           <p className="mt-notice" role="alert">
-            {error}
+            {t(error)}
           </p>
         ) : null}
         <button type="submit" className="mt-join">
-          {t("Join meeting")}
+          <Icon name="login" /> {t("Join meeting")}
         </button>
       </form>
     </div>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { LocalMediaController } from "@/hooks/use-local-media";
 import type { MeshPeer } from "@/lib/signaling/webtorrent-mesh";
 import { LocalVideo } from "./local-video";
+import { useLanguage } from "@/lib/language";
 
 interface VideoGridProps {
   media: LocalMediaController;
@@ -29,6 +30,7 @@ export function fitTiles(width: number, height: number, count: number) {
 }
 
 export function VideoGrid({ media, displayName, profileAvatar = null, peers, handRaised, onActiveSpeakerChange }: VideoGridProps) {
+  const { t } = useLanguage();
   const connected = peers.filter((peer) => peer.state === "connected");
   const count = connected.length + 1;
   const ref = useRef<HTMLDivElement>(null);
@@ -128,11 +130,11 @@ export function VideoGrid({ media, displayName, profileAvatar = null, peers, han
       ref={ref}
       className={active ? "mt-grid has-pin" : "mt-grid"}
       style={style}
-      aria-label="Meeting video grid"
+      aria-label={t("Meeting video grid")}
     >
       <LocalVideo
         stream={media.stream}
-        label={displayName.trim() || "You"}
+        label={displayName.trim() || t("You")}
         avatarUrl={profileAvatar}
         mirror={!media.isScreenSharing}
         contain={media.isScreenSharing}
@@ -148,7 +150,7 @@ export function VideoGrid({ media, displayName, profileAvatar = null, peers, han
         <LocalVideo
           key={peer.id}
           stream={peer.stream}
-          label={peer.name}
+          label={t(peer.name)}
           avatarUrl={peer.avatar ?? null}
           muted={false}
           contain={peer.screenSharing ?? false}
