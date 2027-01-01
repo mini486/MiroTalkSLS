@@ -73,6 +73,7 @@ interface ChatWindowProps {
   whiteboardStrokes: MeshWhiteboardStroke[];
   onWhiteboardStroke: (color: string, points: MeshWhiteboardPoint[]) => void;
   onClearWhiteboard: () => void;
+  onUndoWhiteboard: () => void;
   dmReadCounts: Record<string, number>;
   onMarkDmRead: (peerId: string, count: number) => void;
   media: LocalMediaController;
@@ -604,7 +605,8 @@ export function ChatWindow(props: ChatWindowProps) {
             <header className="mt-msger-header">
               <div><span className="mt-label">COLLABORATION</span><h3>共有ホワイトボード</h3></div>
               <div className="mt-whiteboard-header-actions">
-                <button type="button" onClick={props.onClearWhiteboard} title="ボードを消去" aria-label="Clear whiteboard"><Fa icon="trash" /></button>
+                <button type="button" onClick={props.onUndoWhiteboard} title="最後の自分の描画を取り消す" aria-label="Undo last stroke"><Fa icon="rotate-left" /></button>
+                <button type="button" onClick={() => { if (window.confirm("ホワイトボードを全員分消去しますか？")) props.onClearWhiteboard(); }} title="ボードを消去" aria-label="Clear whiteboard"><Fa icon="trash" /></button>
                 <button type="button" className="mt-narrow-only" onClick={() => props.onViewChange("people")} aria-label="Show participants"><Fa icon="users" /></button>
               </div>
             </header>
