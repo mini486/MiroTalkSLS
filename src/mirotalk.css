@@ -1855,3 +1855,29 @@
 }
 .mt-pinned-banner button { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; }
 .mt-pinned-banner button:hover { background: #ffffff14; }
+
+
+.mt-edit-message {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 2px;
+  border-radius: 7px;
+  color: #a1a1aa;
+  cursor: pointer;
+}
+.mt-edit-message:hover { background: #ffffff14; color: #fff; }
+.mt-message-edited { margin-left: 5px; color: #92929d; font-size: 9px; }
+.mt-chat-editing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-top: 1px solid #ffffff18;
+  background: #1b1c20;
+  color: #a7f3d0;
+  font-size: 11px;
+}
+.mt-chat-editing button { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; color: #c4c4cc; }
+.mt-chat-editing button:hover { background: #ffffff14; }
