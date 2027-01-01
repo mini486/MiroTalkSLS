@@ -124,10 +124,10 @@ function Resizer({ label, width, min, max, direction, onChange, className }: Res
 
 function MessageContent({ body }: { body: string }) {
   const [preview, setPreview] = useState<{
-    title?: string;
-    description?: string;
-    image?: string;
-    publisher?: string;
+    title?: string | undefined;
+    description?: string | undefined;
+    image?: string | undefined;
+    publisher?: string | undefined;
   } | null>(null);
 
   const trimmed = body.trim();
@@ -150,7 +150,7 @@ function MessageContent({ body }: { body: string }) {
     void fetch(`https://api.microlink.io/?url=${encodeURIComponent(url)}`, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error("Preview unavailable");
-        return response.json() as Promise<{ status?: string; data?: { title?: string; description?: string; publisher?: string; image?: { url?: string } } }>;
+        return response.json() as Promise<{ status?: string; data?: { title?: string | undefined; description?: string | undefined; publisher?: string | undefined; image?: { url?: string } } }>;
       })
       .then((result) => {
         const data = result.data;
@@ -260,7 +260,7 @@ export function ChatWindow(props: ChatWindowProps) {
       const params = new URLSearchParams({ page: "1", per_page: "16", q: query, customer_id: "mirotalksls", locale: "ja_JP", content_filter: "high", format_filter: "gif,webp" });
       const response = await fetch(`https://api.klipy.com/api/v1/${encodeURIComponent(appKey)}/gifs/search?${params}`);
       if (!response.ok) throw new Error("GIF search failed.");
-      const payload = await response.json() as { data?: { data?: Array<{ id?: string | number; title?: string; file?: { [size: string]: { [format: string]: { url?: string } } } }> } };
+      const payload = await response.json() as { data?: { data?: Array<{ id?: string | number; title?: string | undefined; file?: { [size: string]: { [format: string]: { url?: string } } } }> } };
       const results = (payload.data?.data ?? []).flatMap((item) => {
         const url = item.file?.["hd"]?.["gif"]?.url ?? item.file?.["md"]?.["gif"]?.url ?? item.file?.["sm"]?.["gif"]?.url;
         const preview = item.file?.["sm"]?.["webp"]?.url ?? item.file?.["md"]?.["webp"]?.url ?? url;
