@@ -1980,3 +1980,25 @@
   .mt-msger.view-whiteboard .mt-sidebar { display: none; }
   .mt-msger.view-whiteboard .mt-chat { display: flex; width: 100%; border-left: 0; }
 }
+
+
+.mt-whiteboard-text-toggle {
+  width: 24px;
+  height: 24px;
+  border: 1px solid #ffffff30;
+  border-radius: 6px;
+  color: #d4d4d8;
+  font-size: 13px;
+  font-weight: 800;
+}
+.mt-whiteboard-text-toggle.is-active { border-color: #6ee7b7; background: #1d805044; color: #d1fae5; }
+.mt-whiteboard-text-input {
+  width: min(180px, 36vw);
+  min-width: 90px;
+  padding: 5px 8px;
+  border: 1px solid #ffffff24;
+  border-radius: 7px;
+  background: #111216;
+  color: #f4f4f5;
+  font-size: 11px;
+}
