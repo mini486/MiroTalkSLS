@@ -348,6 +348,7 @@ export function ChatWindow(props: ChatWindowProps) {
       cam: Boolean(peer.videoEnabled || peer.screenSharing),
       local: false,
       screenSharing: peer.screenSharing ?? false,
+      handRaised: peer.handRaised ?? false,
       quality: peer.quality,
       rttMs: peer.rttMs,
     })),
