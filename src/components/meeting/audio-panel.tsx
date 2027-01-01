@@ -69,10 +69,6 @@ export function AudioPanel({ media }: { media: LocalMediaController }) {
 
   return (
     <div className="mt-audio-panel">
-      <div className="mt-audio-field">
-        <Icon name="mic" />
-        <DeviceSelect media={media} kind="audio" />
-      </div>
       <div className="mt-mic-meter" aria-label={t("Microphone input level")}>
         <span>{t("Mic input")}</span>
         <div className="mt-mic-meter-track"><span style={{ width: `${level}%` }} /></div>
