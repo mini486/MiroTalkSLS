@@ -145,6 +145,7 @@ interface PeerEntry {
   handRaised: boolean;
   isTyping: boolean;
   typingTimer: ReturnType<typeof setTimeout> | null;
+  appliedVideoBitrate?: number;
   announcedOfferId?: string;
   answeredRemoteOffer?: boolean;
   chatWindowStartedAt: number;
@@ -1136,6 +1137,19 @@ export class WebTorrentMesh {
     channel.onerror = () => this.callbacks.onStatus(`Peer data channel error: ${entry.id.slice(0, 8)}`);
   }
 
+  private adaptVideoBitrate(entry: PeerEntry, quality: MeshPeer["quality"]): void {
+    const targetBitrate = quality === "poor" ? 350_000 : quality === "fair" ? 800_000 : quality === "good" ? 1_500_000 : null;
+    if (!targetBitrate || entry.appliedVideoBitrate === targetBitrate) return;
+    const sender = entry.pc.getSenders().find((item) => item.track?.kind === "video");
+    if (!sender) return;
+    const parameters = sender.getParameters();
+    const encodings = parameters.encodings?.length ? parameters.encodings : [{}];
+    parameters.encodings = encodings.map((encoding) => ({ ...encoding, maxBitrate: targetBitrate }));
+    void sender.setParameters(parameters).then(() => {
+      entry.appliedVideoBitrate = targetBitrate;
+    }).catch(() => undefined);
+  }
+
   private publishPeer(entry: PeerEntry): void {
     if (this.peers.get(entry.id) !== entry) return;
     const publish = (quality: MeshPeer["quality"] = "unknown", rttMs?: number) => {
@@ -1185,6 +1199,7 @@ export class WebTorrentMesh {
           : rttMs > 180 || lossPercent > 3
             ? "fair"
             : "good";
+      this.adaptVideoBitrate(entry, quality);
       publish(quality, rttMs);
     }).catch(() => publish("unknown"));
   }
