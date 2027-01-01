@@ -14,6 +14,18 @@ export interface MeshChatMessage {
   author: string;
   body: string;
   sentAt: string;
+  gifUrl?: string;
+}
+
+export interface MeshFileMessage {
+  id: string;
+  peerId: string;
+  author: string;
+  name: string;
+  type: string;
+  size: number;
+  data: Uint8Array;
+  sentAt: string;
 }
 
 export interface WebTorrentMeshCallbacks {
@@ -21,6 +33,7 @@ export interface WebTorrentMeshCallbacks {
   onPeer: (peer: MeshPeer) => void;
   onPeerLeft: (peerId: string) => void;
   onMessage: (message: MeshChatMessage) => void;
+  onFile: (file: MeshFileMessage) => void;
 }
 
 interface PeerEntry {
@@ -35,6 +48,7 @@ interface PeerEntry {
   chatWindowStartedAt: number;
   chatMessagesInWindow: number;
   seenMessageIds: Set<string>;
+  incomingFiles: Map<string, { name: string; type: string; size: number; totalChunks: number; chunks: Map<number, Uint8Array>; received: number; startedAt: number }>;
 }
 
 const TRACKER_ANNOUNCE_INTERVAL = 30_000;
@@ -44,6 +58,9 @@ const MAX_CHAT_MESSAGES_PER_WINDOW = 12;
 const CHAT_RATE_WINDOW_MS = 10_000;
 const MAX_SEEN_CHAT_IDS = 200;
 const MAX_DATA_CHANNEL_BUFFERED_AMOUNT = 256 * 1024;
+const MAX_SHARED_FILE_SIZE = 2 * 1024 * 1024;
+const FILE_CHUNK_BYTES = 48 * 1024;
+const MAX_INCOMING_FILES_PER_PEER = 2;
 const ICE_GATHERING_TIMEOUT = 12_000;
 
 export function canAcceptPeer(peerCount: number, pendingOfferCount: number): boolean {
@@ -91,6 +108,24 @@ function waitForIceGathering(pc: RTCPeerConnection): Promise<void> {
     const timeout = setTimeout(finish, ICE_GATHERING_TIMEOUT);
     pc.addEventListener("icegatheringstatechange", onChange);
   });
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)));
+  }
+  return btoa(binary);
+}
+
+function base64ToBytes(value: string): Uint8Array | null {
+  try {
+    const binary = atob(value);
+    if (binary.length > FILE_CHUNK_BYTES) return null;
+    return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  } catch {
+    return null;
+  }
 }
 
 function safeJson(value: unknown): Record<string, unknown> | null {
@@ -176,6 +211,34 @@ export class WebTorrentMesh {
         const next = stream?.getTracks().find((track) => track.kind === kind);
         if (next && next !== sender.track) void sender.replaceTrack(next).catch(() => undefined);
       }
+    }
+  }
+
+  sendGif(url: string, title: string): void {
+    if (!url.startsWith("https://static.klipy.com/") || url.length > 2048) return;
+    const message = { type: "chat", id: crypto.randomUUID(), peerId: toHex(this.peerId), author: this.displayName, body: title.trim().slice(0, 100), gifUrl: url, sentAt: new Date().toISOString() };
+    const encoded = JSON.stringify(message);
+    for (const peer of this.peers.values()) if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
+  }
+
+  async sendFile(file: File): Promise<void> {
+    if (file.size <= 0 || file.size > MAX_SHARED_FILE_SIZE) throw new Error("Files must be 2 MB or smaller.");
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const id = crypto.randomUUID();
+    const totalChunks = Math.ceil(bytes.length / FILE_CHUNK_BYTES);
+    for (const peer of this.peers.values()) {
+      const channel = peer.channel;
+      if (!channel || channel.readyState !== "open") continue;
+      const send = async (payload: Record<string, unknown>) => {
+        while (channel.readyState === "open" && channel.bufferedAmount > MAX_DATA_CHANNEL_BUFFERED_AMOUNT) await new Promise((resolve) => setTimeout(resolve, 20));
+        if (channel.readyState === "open") channel.send(JSON.stringify(payload));
+      };
+      await send({ type: "file-start", id, name: file.name.slice(0, 120), mime: file.type.slice(0, 120) || "application/octet-stream", size: file.size, totalChunks });
+      for (let index = 0; index < totalChunks && channel.readyState === "open"; index += 1) {
+        const chunk = bytes.subarray(index * FILE_CHUNK_BYTES, Math.min((index + 1) * FILE_CHUNK_BYTES, bytes.length));
+        await send({ type: "file-chunk", id, index, data: bytesToBase64(chunk) });
+      }
+      await send({ type: "file-end", id });
     }
   }
 
@@ -434,6 +497,7 @@ export class WebTorrentMesh {
       chatWindowStartedAt: Date.now(),
       chatMessagesInWindow: 0,
       seenMessageIds: new Set<string>(),
+      incomingFiles: new Map(),
     };
     this.localStream?.getTracks().forEach((track) => pc.addTrack(track, this.localStream as MediaStream));
     pc.ontrack = (event) => {
@@ -465,6 +529,36 @@ export class WebTorrentMesh {
     channel.onmessage = (event) => {
       const data = safeJson(event.data);
       if (!data || typeof data["type"] !== "string") return;
+      if (data["type"] === "file-start") {
+        const id = data["id"], name = data["name"], mime = data["mime"], size = data["size"], totalChunks = data["totalChunks"];
+        if (typeof id !== "string" || id.length > 128 || typeof name !== "string" || name.length > 120 || typeof mime !== "string" || mime.length > 120 || typeof size !== "number" || !Number.isInteger(size) || size < 1 || size > MAX_SHARED_FILE_SIZE || typeof totalChunks !== "number" || totalChunks !== Math.ceil(size / FILE_CHUNK_BYTES) || entry.incomingFiles.size >= MAX_INCOMING_FILES_PER_PEER) return;
+        entry.incomingFiles.set(id, { name, type: mime, size, totalChunks, chunks: new Map(), received: 0, startedAt: Date.now() });
+        return;
+      }
+      if (data["type"] === "file-chunk") {
+        const id = data["id"], index = data["index"], encoded = data["data"];
+        if (typeof id !== "string" || typeof index !== "number" || !Number.isInteger(index) || typeof encoded !== "string" || encoded.length > 65_536) return;
+        const transfer = entry.incomingFiles.get(id);
+        if (!transfer || Date.now() - transfer.startedAt > 120_000 || index < 0 || index >= transfer.totalChunks || transfer.chunks.has(index)) return;
+        const chunk = base64ToBytes(encoded);
+        if (!chunk || chunk.length === 0 || transfer.received + chunk.length > transfer.size) return;
+        transfer.chunks.set(index, chunk);
+        transfer.received += chunk.length;
+        return;
+      }
+      if (data["type"] === "file-end") {
+        const id = data["id"];
+        if (typeof id !== "string") return;
+        const transfer = entry.incomingFiles.get(id);
+        if (!transfer) return;
+        entry.incomingFiles.delete(id);
+        if (Date.now() - transfer.startedAt > 120_000 || transfer.chunks.size !== transfer.totalChunks || transfer.received !== transfer.size) return;
+        const bytes = new Uint8Array(transfer.size);
+        let offset = 0;
+        for (let index = 0; index < transfer.totalChunks; index += 1) { const chunk = transfer.chunks.get(index); if (!chunk) return; bytes.set(chunk, offset); offset += chunk.length; }
+        this.callbacks.onFile({ id, peerId: entry.id, author: entry.name, name: transfer.name, type: transfer.type, size: transfer.size, data: bytes, sentAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
+        return;
+      }
       if (data["type"] === "hello") {
         if (typeof data["name"] === "string") entry.name = data["name"].trim().slice(0, 48) || "Guest";
         const avatar = data["avatar"];
@@ -481,11 +575,13 @@ export class WebTorrentMesh {
         const author = data["author"];
         const body = data["body"];
         const sentAt = data["sentAt"];
+        const gifUrl = data["gifUrl"];
         if (
           typeof id !== "string" || id.length === 0 || id.length > 128 ||
           typeof author !== "string" || author.length === 0 || author.length > 48 ||
           typeof body !== "string" || body.trim().length === 0 || body.length > 1000 ||
           typeof sentAt !== "string" || !Number.isFinite(Date.parse(sentAt)) ||
+          (gifUrl !== undefined && (typeof gifUrl !== "string" || !gifUrl.startsWith("https://static.klipy.com/") || gifUrl.length > 2048)) ||
           entry.seenMessageIds.has(id)
         ) return;
 
@@ -507,6 +603,7 @@ export class WebTorrentMesh {
           peerId: entry.id,
           author: author.trim().slice(0, 48),
           body,
+          ...(typeof gifUrl === "string" ? { gifUrl } : {}),
           sentAt: new Date(sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
         });
       } else if (data["type"] === "leave") {
