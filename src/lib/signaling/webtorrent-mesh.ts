@@ -69,6 +69,13 @@ export interface MeshMessageReceipt {
 
 export interface MeshWhiteboardPoint { x: number; y: number; }
 
+export interface MeshWhiteboardCursor {
+  peerId: string;
+  x: number;
+  y: number;
+  active: boolean;
+}
+
 export interface MeshWhiteboardStroke {
   id: string;
   peerId: string;
@@ -117,6 +124,7 @@ export interface WebTorrentMeshCallbacks {
   onWhiteboardStroke: (stroke: MeshWhiteboardStroke) => void;
   onWhiteboardClear: () => void;
   onWhiteboardUndo: (strokeId: string) => void;
+  onWhiteboardCursor: (cursor: MeshWhiteboardCursor) => void;
   onFile: (file: MeshFileMessage) => void;
 }
 
@@ -329,6 +337,15 @@ export class WebTorrentMesh {
       if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
     }
     return stroke;
+  }
+
+  sendWhiteboardCursor(x: number, y: number, active: boolean): void {
+    const normalizedX = Math.max(0, Math.min(1000, Math.round(x)));
+    const normalizedY = Math.max(0, Math.min(600, Math.round(y)));
+    const encoded = JSON.stringify({ type: "whiteboard-cursor", x: normalizedX, y: normalizedY, active });
+    for (const peer of this.peers.values()) {
+      if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= 64 * 1024) peer.channel.send(encoded);
+    }
   }
 
   sendWhiteboardText(text: string, color: string, point: MeshWhiteboardPoint): MeshWhiteboardStroke | null {
@@ -943,6 +960,12 @@ export class WebTorrentMesh {
         if (typeof data["handRaised"] !== "boolean") return;
         entry.handRaised = data["handRaised"];
         this.publishPeer(entry);
+      } else if (data["type"] === "whiteboard-cursor") {
+        const x = data["x"];
+        const y = data["y"];
+        const active = data["active"];
+        if (typeof x !== "number" || !Number.isFinite(x) || x < 0 || x > 1000 || typeof y !== "number" || !Number.isFinite(y) || y < 0 || y > 600 || typeof active !== "boolean") return;
+        this.callbacks.onWhiteboardCursor({ peerId: entry.id, x, y, active });
       } else if (data["type"] === "whiteboard-stroke") {
         const stroke = parseWhiteboardStroke(data["stroke"]);
         if (!stroke || this.whiteboardStrokes.some((item) => item.id === stroke.id)) return;

@@ -9,7 +9,7 @@ import {
 import { useLocalMedia, type LocalMediaController } from "@/hooks/use-local-media";
 import { createDefaultSettings, type AppSettings } from "@/lib/settings";
 import { normalizeRoomCode } from "@/lib/room-code";
-import { WebTorrentMesh, type MeshFileMessage, type MeshPeer, type MeshReaction, type MeshPoll, type MeshPollVote, type MeshSharedNotes, type MeshMessageReceipt, type MeshPinEvent, type MeshMessageEdit, type MeshMessageDelete, type MeshWhiteboardStroke, type MeshWhiteboardPoint } from "@/lib/signaling/webtorrent-mesh";
+import { WebTorrentMesh, type MeshFileMessage, type MeshPeer, type MeshReaction, type MeshPoll, type MeshPollVote, type MeshSharedNotes, type MeshMessageReceipt, type MeshPinEvent, type MeshMessageEdit, type MeshMessageDelete, type MeshWhiteboardStroke, type MeshWhiteboardPoint, type MeshWhiteboardCursor } from "@/lib/signaling/webtorrent-mesh";
 import { cn } from "@/lib/utils";
 import { ChatWindow, readWidth, type ChatMessage, type ChatPoll, type ChatView } from "./chat-window";
 import { currentDeviceId, deviceList } from "./device-select";
@@ -78,6 +78,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   const [handRaised, setHandRaised] = useState(false);
   const [sharedNotes, setSharedNotes] = useState<MeshSharedNotes>({ content: "", updatedAt: 0 });
   const [whiteboardStrokes, setWhiteboardStrokes] = useState<MeshWhiteboardStroke[]>([]);
+  const [whiteboardCursors, setWhiteboardCursors] = useState<MeshWhiteboardCursor[]>([]);
   const meshRef = useRef<WebTorrentMesh | null>(null);
 
   const streamRef = useRef(media.stream);
@@ -146,7 +147,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
             return [...next, peer];
           });
         },
-        onPeerLeft: (peerId) => setPeers((current) => current.filter((peer) => peer.id !== peerId)),
+        onPeerLeft: (peerId) => { setPeers((current) => current.filter((peer) => peer.id !== peerId)); setWhiteboardCursors((current) => current.filter((cursor) => cursor.peerId !== peerId)); },
         onMessage: (message) => {
           setMessages((current) => [...current, { ...message, isRemote: true }]);
         },
@@ -195,6 +196,11 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         },
         onWhiteboardClear: () => setWhiteboardStrokes([]),
         onWhiteboardUndo: (strokeId: string) => setWhiteboardStrokes((current) => current.filter((stroke) => stroke.id !== strokeId)),
+        onWhiteboardCursor: (cursor: MeshWhiteboardCursor) => {
+          setWhiteboardCursors((current) => cursor.active
+            ? [...current.filter((item) => item.peerId !== cursor.peerId), cursor]
+            : current.filter((item) => item.peerId !== cursor.peerId));
+        },
         onFile: (file: MeshFileMessage) => {
           const blob = new Blob([new Uint8Array(file.data).buffer], { type: file.type || "application/octet-stream" });
           setMessages((current) => [...current, { id: file.id, author: file.author, body: "", sentAt: file.sentAt, isRemote: true, attachmentUrl: URL.createObjectURL(blob), attachmentName: file.name, attachmentSize: file.size, ...(file.directPeerId ? { directPeerId: file.directPeerId } : {}) }]);
@@ -289,6 +295,10 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     const message: ChatMessage = { id: crypto.randomUUID(), author: displayName.trim() || "You", body: title, sentAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), isRemote: false, gifUrl: url, ...(directPeerId ? { directPeerId } : {}) };
     setMessages((current) => [...current, message]);
     meshRef.current?.sendGif(url, title, message.id, directPeerId);
+  };
+
+  const updateWhiteboardCursor = (x: number, y: number, active: boolean) => {
+    meshRef.current?.sendWhiteboardCursor(x, y, active);
   };
 
   const addWhiteboardStroke = (color: string, points: MeshWhiteboardPoint[]) => {
@@ -551,6 +561,8 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           sharedNotes={sharedNotes.content}
           onSharedNotesChange={updateSharedNotes}
           whiteboardStrokes={whiteboardStrokes}
+          whiteboardCursors={whiteboardCursors}
+          onWhiteboardCursor={updateWhiteboardCursor}
           onWhiteboardStroke={addWhiteboardStroke}
           onWhiteboardText={addWhiteboardText}
           onClearWhiteboard={clearWhiteboard}

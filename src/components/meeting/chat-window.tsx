@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import type { LocalMediaController } from "@/hooks/use-local-media";
-import type { MeshPeer, MeshWhiteboardPoint, MeshWhiteboardStroke } from "@/lib/signaling/webtorrent-mesh";
+import type { MeshPeer, MeshWhiteboardPoint, MeshWhiteboardStroke, MeshWhiteboardCursor } from "@/lib/signaling/webtorrent-mesh";
 import { cn } from "@/lib/utils";
 import { Fa } from "./fa";
 import { useLanguage } from "@/lib/language";
@@ -71,6 +71,8 @@ interface ChatWindowProps {
   sharedNotes: string;
   onSharedNotesChange: (content: string) => void;
   whiteboardStrokes: MeshWhiteboardStroke[];
+  whiteboardCursors: MeshWhiteboardCursor[];
+  onWhiteboardCursor: (x: number, y: number, active: boolean) => void;
   onWhiteboardStroke: (color: string, points: MeshWhiteboardPoint[]) => void;
   onWhiteboardText: (text: string, color: string, point: MeshWhiteboardPoint) => void;
   onClearWhiteboard: () => void;
@@ -274,6 +276,7 @@ export function ChatWindow(props: ChatWindowProps) {
   const windowRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const whiteboardRef = useRef<SVGSVGElement>(null);
+  const lastCursorSentAtRef = useRef(0);
   const typingTimerRef = useRef<number | null>(null);
   const connected = peers.filter((peer) => peer.state === "connected");
   const activeDmPeer = connected.find((peer) => peer.id === activeDmPeerId);
@@ -306,6 +309,7 @@ export function ChatWindow(props: ChatWindowProps) {
 
   const startWhiteboardDraw = (event: PointerEvent<SVGSVGElement>) => {
     const point = getWhiteboardPoint(event);
+    props.onWhiteboardCursor(point.x, point.y, true);
     if (whiteboardTextMode) {
       if (whiteboardTextDraft.trim()) props.onWhiteboardText(whiteboardTextDraft, whiteboardColor, point);
       return;
@@ -315,8 +319,13 @@ export function ChatWindow(props: ChatWindowProps) {
   };
 
   const moveWhiteboardDraw = (event: PointerEvent<SVGSVGElement>) => {
-    if (whiteboardTextMode || !draftStroke) return;
     const point = getWhiteboardPoint(event);
+    const now = performance.now();
+    if (now - lastCursorSentAtRef.current > 80) {
+      props.onWhiteboardCursor(point.x, point.y, true);
+      lastCursorSentAtRef.current = now;
+    }
+    if (whiteboardTextMode || !draftStroke) return;
     setDraftStroke((current) => current ? [...current, point].slice(-120) : null);
   };
 
@@ -645,7 +654,7 @@ export function ChatWindow(props: ChatWindowProps) {
                 <button type="button" key={color} className={cn("mt-whiteboard-color", whiteboardColor === color && "is-selected")} style={{ background: color }} onClick={() => setWhiteboardColor(color)} aria-label={`Pen color ${color}`} aria-pressed={whiteboardColor === color} />
               ))}
             </div>
-            <svg ref={whiteboardRef} className="mt-whiteboard-canvas" viewBox="0 0 1000 600" preserveAspectRatio="none" onPointerDown={startWhiteboardDraw} onPointerMove={moveWhiteboardDraw} onPointerUp={finishWhiteboardDraw} onPointerCancel={() => setDraftStroke(null)} aria-label="Shared whiteboard drawing area">
+            <svg ref={whiteboardRef} className="mt-whiteboard-canvas" viewBox="0 0 1000 600" preserveAspectRatio="none" onPointerDown={startWhiteboardDraw} onPointerMove={moveWhiteboardDraw} onPointerUp={finishWhiteboardDraw} onPointerCancel={() => setDraftStroke(null)} onPointerLeave={() => props.onWhiteboardCursor(0, 0, false)} aria-label="Shared whiteboard drawing area">
               <rect x="0" y="0" width="1000" height="600" fill="#111216" />
               {props.whiteboardStrokes.map((stroke) => stroke.text ? (
                 <text key={stroke.id} x={stroke.points[0]?.x ?? 0} y={stroke.points[0]?.y ?? 0} fill={stroke.color} fontSize="28" fontWeight="600" fontFamily="Arial, sans-serif">{stroke.text}</text>
@@ -653,6 +662,15 @@ export function ChatWindow(props: ChatWindowProps) {
                 <polyline key={stroke.id} points={stroke.points.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke={stroke.color} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
               ))}
               {draftStroke ? <polyline points={draftStroke.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke={whiteboardColor} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" /> : null}
+              {props.whiteboardCursors.map((cursor) => {
+                const peerName = peers.find((peer) => peer.id === cursor.peerId)?.name ?? "参加者";
+                return (
+                  <g key={cursor.peerId} className="mt-whiteboard-remote-cursor">
+                    <circle cx={cursor.x} cy={cursor.y} r="8" fill="#6ee7b7" stroke="#111216" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+                    <text x={cursor.x + 14} y={cursor.y - 12} fill="#d1fae5" fontSize="18" fontWeight="600" stroke="#111216" strokeWidth="4" paintOrder="stroke">{peerName}</text>
+                  </g>
+                );
+              })}
             </svg>
             <footer>描画内容は接続中の参加者にリアルタイム共有されます。</footer>
           </section>
