@@ -222,9 +222,9 @@ export class WebTorrentMesh {
     }
   }
 
-  sendGif(url: string, title: string): void {
+  sendGif(url: string, title: string, messageId = crypto.randomUUID()): void {
     if (!url.startsWith("https://static.klipy.com/") || url.length > 2048) return;
-    const message = { type: "chat", id: crypto.randomUUID(), peerId: toHex(this.peerId), author: this.displayName, body: title.trim().slice(0, 100), gifUrl: url, sentAt: new Date().toISOString() };
+    const message = { type: "chat", id: messageId, peerId: toHex(this.peerId), author: this.displayName, body: title.trim().slice(0, 100), gifUrl: url, sentAt: new Date().toISOString() };
     const encoded = JSON.stringify(message);
     for (const peer of this.peers.values()) if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
   }
