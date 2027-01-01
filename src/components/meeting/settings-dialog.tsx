@@ -256,7 +256,7 @@ export function SettingsDialog({
               </Button>
               <Button type="button" variant="ghost" onClick={reset}>
                 <RotateCcw className="h-4 w-4" />
-                Reset defaults
+                {t("Reset defaults")}
               </Button>
             </div>
             {probeResults.length > 0 ? (

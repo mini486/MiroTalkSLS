@@ -139,7 +139,7 @@ export function PreCall({
                 type="button"
                 className={cn(!micOn && "is-off")}
                 onClick={toggle(media.toggleAudio)}
-                aria-label="Toggle microphone"
+                aria-label={t("Toggle microphone")}
                 aria-pressed={micOn}
               >
                 <Fa icon={micOn ? "microphone" : "microphone-slash"} />
@@ -148,7 +148,7 @@ export function PreCall({
                 type="button"
                 className={cn(!camOn && "is-off")}
                 onClick={toggle(media.toggleVideo)}
-                aria-label="Toggle camera"
+                aria-label={t("Toggle camera")}
                 aria-pressed={camOn}
                 disabled={media.isScreenSharing}
               >
@@ -157,14 +157,14 @@ export function PreCall({
               <button
                 type="button"
                 onClick={() => setMirror((value) => !value)}
-                aria-label="Toggle video mirror"
+                aria-label={t("Toggle video mirror")}
               >
                 <Fa icon="arrow-right-arrow-left" />
               </button>
               <button
                 type="button"
                 onClick={() => void media.startScreenShare()}
-                aria-label="Toggle screen sharing"
+                aria-label={t("Toggle screen sharing")}
                 aria-pressed={media.isScreenSharing}
               >
                 <Fa icon="desktop" />
@@ -172,17 +172,17 @@ export function PreCall({
               <button
                 type="button"
                 onClick={() => onOpenSettings("signaling")}
-                aria-label="Settings"
+                aria-label={t("Settings")}
               >
                 <Fa icon="gears" />
               </button>
-              <button type="button" className="is-exit" onClick={onExit} aria-label="Leave meeting">
+              <button type="button" className="is-exit" onClick={onExit} aria-label={t("Leave meeting")}>
                 <Fa icon="right-from-bracket" />
               </button>
             </div>
             <DeviceSelect media={media} kind="video" />
             <DeviceSelect media={media} kind="audio" />
-            <div className="mt-mic-meter" aria-label="Microphone input level">
+            <div className="mt-mic-meter" aria-label={t("Microphone input level")}>
               <span>マイク入力</span>
               <div className="mt-mic-meter-track"><span style={{ width: `${micLevel}%` }} /></div>
               <small>{micOn ? (micLevel > 5 ? "音声を検出" : "入力待機") : "オフ"}</small>
@@ -208,7 +208,7 @@ export function PreCall({
             {profileAvatar ? <img src={profileAvatar} alt="Profile preview" /> : getAvatarInitials(displayName || "G")}
           </span>
           <label className="mt-profile-upload">
-            <Fa icon="image" /> {profileAvatar ? "Change profile photo" : "Set profile photo"}
+            <Fa icon="image" /> {profileAvatar ? t("Change profile photo") : t("Set profile photo")}
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp"
@@ -239,7 +239,7 @@ export function PreCall({
             />
           </label>
           {profileAvatar ? (
-            <button type="button" className="mt-profile-remove" onClick={() => onProfileAvatarChange(null)}>Remove</button>
+            <button type="button" className="mt-profile-remove" onClick={() => onProfileAvatarChange(null)}>{t("Remove")}</button>
           ) : null}
         </div>
         <label htmlFor="display-name">{t("Display name")}</label>

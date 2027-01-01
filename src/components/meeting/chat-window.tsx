@@ -579,7 +579,7 @@ export function ChatWindow(props: ChatWindowProps) {
           </span>
           <span className="mt-gemini-copy">
             <strong>Gemini</strong>
-            <small>Ask anything</small>
+            <small>{t("Ask anything")}</small>
           </span>
         </button>
         <span className="mt-label">ルームチャット</span>
@@ -618,7 +618,7 @@ export function ChatWindow(props: ChatWindowProps) {
               >
                 {person.avatar ? <img src={person.avatar} alt="" /> : getAvatarInitials(person.name)}
               </span>
-              <span className="mt-person-name">{person.name}{person.handRaised ? <span className="mt-hand-raised-inline" title="Raised hand"> ✋</span> : null}{person.isSpeaking ? <span className="mt-speaking-inline"> 発言中</span> : null}</span>
+              <span className="mt-person-name">{person.name}{person.handRaised ? <span className="mt-hand-raised-inline" title={t("Raised hand")}> ✋</span> : null}{person.isSpeaking ? <span className="mt-speaking-inline"> 発言中</span> : null}</span>
               <>
             <Fa icon={person.mic ? "microphone" : "microphone-slash"} className={cn(!person.mic && "is-off")} />
             <Fa icon={person.cam ? "video" : "video-slash"} className={cn(!person.cam && "is-off")} />
@@ -661,10 +661,10 @@ export function ChatWindow(props: ChatWindowProps) {
             <header className="mt-msger-header">
               <div><span className="mt-label">COLLABORATION</span><h3>共有ホワイトボード</h3></div>
               <div className="mt-whiteboard-header-actions">
-                <button type="button" onClick={exportWhiteboard} title="SVGで保存" aria-label="Export whiteboard"><Fa icon="download" /></button>
-                <button type="button" onClick={props.onUndoWhiteboard} title="最後の自分の描画を取り消す" aria-label="Undo last stroke"><Fa icon="rotate-left" /></button>
-                <button type="button" onClick={() => { if (window.confirm("ホワイトボードを全員分消去しますか？")) props.onClearWhiteboard(); }} title="ボードを消去" aria-label="Clear whiteboard"><Fa icon="trash" /></button>
-                <button type="button" className="mt-narrow-only" onClick={() => props.onViewChange("people")} aria-label="Show participants"><Fa icon="users" /></button>
+                <button type="button" onClick={exportWhiteboard} title="SVGで保存" aria-label={t("Export whiteboard")}><Fa icon="download" /></button>
+                <button type="button" onClick={props.onUndoWhiteboard} title="最後の自分の描画を取り消す" aria-label={t("Undo last stroke")}><Fa icon="rotate-left" /></button>
+                <button type="button" onClick={() => { if (window.confirm("ホワイトボードを全員分消去しますか？")) props.onClearWhiteboard(); }} title="ボードを消去" aria-label={t("Clear whiteboard")}><Fa icon="trash" /></button>
+                <button type="button" className="mt-narrow-only" onClick={() => props.onViewChange("people")} aria-label={t("Show participants")}><Fa icon="users" /></button>
               </div>
             </header>
             <div className="mt-whiteboard-tools">
@@ -678,7 +678,7 @@ export function ChatWindow(props: ChatWindowProps) {
               ))}
               <button type="button" className={cn("mt-whiteboard-shape", whiteboardEraserMode && "is-active")} onClick={() => { setWhiteboardEraserMode((value) => !value); setWhiteboardTextMode(false); }} aria-pressed={whiteboardEraserMode} title="消しゴム">消しゴム</button>
               <button type="button" className={cn("mt-whiteboard-text-toggle", whiteboardTextMode && "is-active")} onClick={() => { setWhiteboardTextMode((value) => !value); setWhiteboardEraserMode(false); }} aria-pressed={whiteboardTextMode} title="テキストを配置">T</button>
-              {whiteboardTextMode ? <input className="mt-whiteboard-text-input" value={whiteboardTextDraft} maxLength={200} onChange={(event) => setWhiteboardTextDraft(event.target.value)} placeholder="配置する文字..." aria-label="Whiteboard text" /> : null}
+              {whiteboardTextMode ? <input className="mt-whiteboard-text-input" value={whiteboardTextDraft} maxLength={200} onChange={(event) => setWhiteboardTextDraft(event.target.value)} placeholder="配置する文字..." aria-label={t("Whiteboard text")} /> : null}
               <span>太さ</span>
               {[2, 5, 8, 12].map((width) => <button type="button" key={width} className={cn("mt-whiteboard-shape", whiteboardWidth === width && "is-active")} onClick={() => setWhiteboardWidth(width)}>{width}px</button>)}
               <button type="button" className={cn("mt-whiteboard-shape", whiteboardGridVisible && "is-active")} onClick={() => setWhiteboardGridVisible((value) => !value)} title="グリッド表示切替">グリッド</button>
@@ -688,7 +688,7 @@ export function ChatWindow(props: ChatWindowProps) {
                 <button type="button" key={color} className={cn("mt-whiteboard-color", whiteboardColor === color && "is-selected")} style={{ background: color }} onClick={() => setWhiteboardColor(color)} aria-label={`Pen color ${color}`} aria-pressed={whiteboardColor === color} />
               ))}
             </div>
-            <svg ref={whiteboardRef} className="mt-whiteboard-canvas" viewBox="0 0 1000 600" preserveAspectRatio="none" onPointerDown={startWhiteboardDraw} onPointerMove={moveWhiteboardDraw} onPointerUp={finishWhiteboardDraw} onPointerCancel={() => setDraftStroke(null)} onPointerLeave={() => props.onWhiteboardCursor(0, 0, false)} aria-label="Shared whiteboard drawing area">
+            <svg ref={whiteboardRef} className="mt-whiteboard-canvas" viewBox="0 0 1000 600" preserveAspectRatio="none" onPointerDown={startWhiteboardDraw} onPointerMove={moveWhiteboardDraw} onPointerUp={finishWhiteboardDraw} onPointerCancel={() => setDraftStroke(null)} onPointerLeave={() => props.onWhiteboardCursor(0, 0, false)} aria-label={t("Shared whiteboard drawing area")}>
               <defs>
                 <pattern id="mt-whiteboard-grid" width="32" height="32" patternUnits="userSpaceOnUse">
                   <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#ffffff12" strokeWidth="1" />
@@ -729,11 +729,11 @@ export function ChatWindow(props: ChatWindowProps) {
           <section className="mt-shared-notes-panel">
             <header className="mt-msger-header">
               <div><span className="mt-label">COLLABORATION</span><h3>共同メモ</h3></div>
-              <button type="button" className="mt-narrow-only" onClick={() => props.onViewChange("people")} aria-label="Show participants"><Fa icon="users" /></button>
-              <button type="button" className="mt-notes-export" onClick={exportSharedNotes} disabled={!notesDraft.trim()} aria-label="Download shared notes" title="メモをダウンロード"><Fa icon="download" /></button>
+              <button type="button" className="mt-narrow-only" onClick={() => props.onViewChange("people")} aria-label={t("Show participants")}><Fa icon="users" /></button>
+              <button type="button" className="mt-notes-export" onClick={exportSharedNotes} disabled={!notesDraft.trim()} aria-label={t("Download shared notes")} title="メモをダウンロード"><Fa icon="download" /></button>
             </header>
             <p>ここに書いた内容は、接続中の参加者に自動で共有されます。</p>
-            <textarea value={notesDraft} maxLength={10_000} onChange={(event) => setNotesDraft(event.target.value)} placeholder="会議のメモ、決定事項、次のアクション..." aria-label="Shared meeting notes" />
+            <textarea value={notesDraft} maxLength={10_000} onChange={(event) => setNotesDraft(event.target.value)} placeholder="会議のメモ、決定事項、次のアクション..." aria-label={t("Shared meeting notes")} />
             <footer><span>共同メモ · 自動同期</span><span>{notesDraft.length.toLocaleString()} / 10,000</span></footer>
           </section>
         ) : (
@@ -745,7 +745,7 @@ export function ChatWindow(props: ChatWindowProps) {
             {activeDmPeer?.isTyping ? <small className="mt-typing-indicator">入力中...</small> : null}
           </div>
           {activeDmPeerId ? (
-            <button type="button" className="mt-dm-back" onClick={() => setActiveDmPeerId(null)} aria-label="Back to room chat" title="ルームチャットに戻る"><Fa icon="arrow-left" /></button>
+            <button type="button" className="mt-dm-back" onClick={() => setActiveDmPeerId(null)} aria-label={t("Back to room chat")} title="ルームチャットに戻る"><Fa icon="arrow-left" /></button>
           ) : null}
           <button
             type="button"
@@ -780,7 +780,7 @@ export function ChatWindow(props: ChatWindowProps) {
           <button
             type="button"
             onClick={() => { setSearchOpen((value) => !value); setSearchQuery(""); }}
-            aria-label="Search messages"
+            aria-label={t("Search messages")}
             aria-expanded={searchOpen}
           >
             <Fa icon="magnifying-glass" />
@@ -824,17 +824,17 @@ export function ChatWindow(props: ChatWindowProps) {
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="メッセージを検索..."
-              aria-label="Search messages"
+              aria-label={t("Search messages")}
             />
             {searchQuery ? <small>{filteredMessages.length} 件</small> : null}
-            <button type="button" onClick={() => { setSearchOpen(false); setSearchQuery(""); }} aria-label="Close search"><Fa icon="xmark" /></button>
+            <button type="button" onClick={() => { setSearchOpen(false); setSearchQuery(""); }} aria-label={t("Close search")}><Fa icon="xmark" /></button>
           </div>
         ) : null}
         {!activeDmPeerId && pinnedMessage ? (
           <div className="mt-pinned-banner">
             <Fa icon="thumbtack" />
             <div><strong>固定メッセージ</strong><span>{pinnedMessage.body || pinnedMessage.attachmentName || "添付コンテンツ"}</span></div>
-            <button type="button" onClick={() => props.onPin(pinnedMessage.id, false)} aria-label="Unpin message" title="固定を解除"><Fa icon="xmark" /></button>
+            <button type="button" onClick={() => props.onPin(pinnedMessage.id, false)} aria-label={t("Unpin message")} title="固定を解除"><Fa icon="xmark" /></button>
           </div>
         ) : null}
         <div ref={listRef} className="mt-messages" aria-live="polite">
@@ -857,18 +857,18 @@ export function ChatWindow(props: ChatWindowProps) {
                     <strong>{message.author}</strong>
                     <time>{message.sentAt}</time>
                     {!message.isRemote && message.directPeerId ? <small className="mt-dm-receipt">{message.receiptStatus === "read" ? "既読" : message.receiptStatus === "delivered" ? "配信済み" : "送信済み"}</small> : null}
-                    <button type="button" className="mt-copy-message" onClick={() => void copyMessage(message)} aria-label="Copy message" title="コピー">
+                    <button type="button" className="mt-copy-message" onClick={() => void copyMessage(message)} aria-label={t("Copy message")} title="コピー">
                       <Fa icon={copiedMessageId === message.id ? "check" : "copy"} />
                     </button>
                     {!message.isRemote ? (
-                      <button type="button" className="mt-delete-message" onClick={() => { if (window.confirm("このメッセージを削除しますか？")) { props.onDelete(message.id, message.directPeerId); if (editingMessageId === message.id) { setEditingMessageId(null); setDraft(""); } } }} aria-label="Delete message" title="削除">
+                      <button type="button" className="mt-delete-message" onClick={() => { if (window.confirm("このメッセージを削除しますか？")) { props.onDelete(message.id, message.directPeerId); if (editingMessageId === message.id) { setEditingMessageId(null); setDraft(""); } } }} aria-label={t("Delete message")} title="削除">
                         <Fa icon="trash" />
                       </button>
                     ) : null}
                     {!message.directPeerId ? <button type="button" className={cn("mt-pin-message", message.isPinned && "is-pinned")} onClick={() => props.onPin(message.id, !message.isPinned)} aria-label={message.isPinned ? "Unpin message" : "Pin message"} title={message.isPinned ? "固定を解除" : "メッセージを固定"}><Fa icon="thumbtack" /></button> : null}
                     {message.editedAt ? <small className="mt-message-edited">編集済み</small> : null}
                     {!message.isRemote && message.body && !message.poll && !message.gifUrl && !message.attachmentUrl ? (
-                      <button type="button" className="mt-edit-message" onClick={() => { setEditingMessageId(message.id); setDraft(message.body); setReplyingTo(null); }} aria-label="Edit message" title="編集"><Fa icon="pen" /></button>
+                      <button type="button" className="mt-edit-message" onClick={() => { setEditingMessageId(message.id); setDraft(message.body); setReplyingTo(null); }} aria-label={t("Edit message")} title="編集"><Fa icon="pen" /></button>
                     ) : null}
                     <button type="button" className="mt-reply-button" onClick={() => setReplyingTo({ author: message.author, body: message.body || message.attachmentName || "メディア" })} aria-label={`Reply to ${message.author}`} title="返信">
                       <Fa icon="reply" />
@@ -941,11 +941,11 @@ export function ChatWindow(props: ChatWindowProps) {
         {pollOpen ? (
           <div className="mt-poll-builder">
             <strong>投票を作成</strong>
-            <input value={pollQuestion} maxLength={200} onChange={(event) => setPollQuestion(event.target.value)} placeholder="質問を入力..." aria-label="Poll question" />
+            <input value={pollQuestion} maxLength={200} onChange={(event) => setPollQuestion(event.target.value)} placeholder="質問を入力..." aria-label={t("Poll question")} />
             {pollOptions.map((option, index) => (
               <div key={index} className="mt-poll-builder-option">
                 <input value={option} maxLength={80} onChange={(event) => setPollOptions((items) => items.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} placeholder={`選択肢 ${index + 1}`} aria-label={`Poll option ${index + 1}`} />
-                {pollOptions.length > 2 ? <button type="button" onClick={() => setPollOptions((items) => items.filter((_, itemIndex) => itemIndex !== index))} aria-label="Remove option"><Fa icon="xmark" /></button> : null}
+                {pollOptions.length > 2 ? <button type="button" onClick={() => setPollOptions((items) => items.filter((_, itemIndex) => itemIndex !== index))} aria-label={t("Remove option")}><Fa icon="xmark" /></button> : null}
               </div>
             ))}
             <div className="mt-poll-builder-actions">
@@ -958,13 +958,13 @@ export function ChatWindow(props: ChatWindowProps) {
         {editingMessageId ? (
           <div className="mt-chat-editing">
             <strong>メッセージを編集中</strong>
-            <button type="button" onClick={() => { setEditingMessageId(null); setDraft(""); }} aria-label="Cancel edit"><Fa icon="xmark" /></button>
+            <button type="button" onClick={() => { setEditingMessageId(null); setDraft(""); }} aria-label={t("Cancel edit")}><Fa icon="xmark" /></button>
           </div>
         ) : null}
         {replyingTo ? (
           <div className="mt-chat-replying">
             <div><strong>{replyingTo.author} に返信</strong><span>{replyingTo.body}</span></div>
-            <button type="button" onClick={() => setReplyingTo(null)} aria-label="Cancel reply"><Fa icon="xmark" /></button>
+            <button type="button" onClick={() => setReplyingTo(null)} aria-label={t("Cancel reply")}><Fa icon="xmark" /></button>
           </div>
         ) : null}
         {props.fileTransferProgress !== undefined && props.fileTransferProgress !== null ? (
@@ -1001,7 +1001,7 @@ export function ChatWindow(props: ChatWindowProps) {
             }}
           />
           <button type="button" className="mt-attach-button" onClick={() => setGifOpen((value) => !value)} aria-label={t("GIF")} aria-expanded={gifOpen}><span>GIF</span></button>
-          {!activeDmPeerId ? <button type="button" className="mt-attach-button" onClick={() => setPollOpen((value) => !value)} aria-label="Create poll" aria-expanded={pollOpen}><Fa icon="chart-bar" /></button> : null}
+          {!activeDmPeerId ? <button type="button" className="mt-attach-button" onClick={() => setPollOpen((value) => !value)} aria-label={t("Create poll")} aria-expanded={pollOpen}><Fa icon="chart-bar" /></button> : null}
           <button type="button" className="mt-attach-button" onClick={() => fileInputRef.current?.click()} aria-label={t("Share file")} title={activeDmPeerId ? "個別にファイルを送信" : t("Share file")}><Fa icon="paperclip" /></button>
           <button
             type="button"

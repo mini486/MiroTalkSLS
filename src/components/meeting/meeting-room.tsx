@@ -52,6 +52,7 @@ function DeviceMenu({ media, kind }: { media: LocalMediaController; kind: "audio
 export function MeetingRoom({ roomId }: { roomId: string }) {
   const navigate = useNavigate();
   const { t } = useLanguage();
+  const [moreOpen, setMoreOpen] = useState(false);
   const media = useLocalMedia();
   const roomCode = normalizeRoomCode(roomId);
   const [stage, setStage] = useState<"precall" | "meeting">("precall");
@@ -441,12 +442,12 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         type="button"
         className="mt-status"
         onClick={() => openSettings("diagnostics")}
-        title={signalingStatus}
+        title={t(signalingStatus)}
       >
         <span className={connectedCount > 0 ? "mt-dot is-on" : "mt-dot"} />
         <span className="font-mono">{roomCode}</span>
         <span className="mt-status-text">
-          {connectedCount > 0 ? `${connectedCount + 1} ${t("participants")}` : signalingStatus}
+          {connectedCount > 0 ? `${connectedCount + 1} ${t("participants")}` : t(signalingStatus)}
         </span>
       </button>
 
@@ -482,26 +483,6 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         </div>
         <button
           type="button"
-          className={cn(media.isScreenSharing && "is-on")}
-          onClick={() => void media.startScreenShare()}
-          disabled={media.isStarting}
-          aria-label={t("Toggle screen sharing")}
-          aria-pressed={media.isScreenSharing}
-        >
-          <Fa icon="desktop" />
-        </button>
-        <button
-          type="button"
-          className={cn(handRaised && "is-on")}
-          onClick={() => setHandRaised((value) => !value)}
-          aria-label={handRaised ? "Lower hand" : "Raise hand"}
-          aria-pressed={handRaised}
-          title={handRaised ? "手を下げる" : "挙手する"}
-        >
-          <Fa icon="hand" />
-        </button>
-        <button
-          type="button"
           className={cn(chatVisible && "is-on")}
           onClick={() => togglePanel("chat")}
           aria-label={t("Toggle chat")}
@@ -520,6 +501,32 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           <Fa icon="users" />
           <span className="mt-count is-muted">{connectedCount + 1}</span>
         </button>
+        <button type="button" className={cn(moreOpen && "is-on")} onClick={() => setMoreOpen((v) => !v)} aria-expanded={moreOpen} aria-label={t("More")} title={t("More")}>
+          <Fa icon="ellipsis-vertical" />
+        </button>
+        {moreOpen ? <div className="mt-more" onClick={() => setMoreOpen(false)}>
+        <button
+          type="button"
+          className={cn(media.isScreenSharing && "is-on")}
+          onClick={() => void media.startScreenShare()}
+          disabled={media.isStarting}
+          aria-label={t("Toggle screen sharing")}
+          aria-pressed={media.isScreenSharing}
+        >
+          <Fa icon="desktop" />
+          <span>{t("Screen share")}</span>
+        </button>
+        <button
+          type="button"
+          className={cn(handRaised && "is-on")}
+          onClick={() => setHandRaised((value) => !value)}
+          aria-label={handRaised ? "Lower hand" : "Raise hand"}
+          aria-pressed={handRaised}
+          title={handRaised ? "手を下げる" : "挙手する"}
+        >
+          <Fa icon="hand" />
+          <span>{t("Raise hand")}</span>
+        </button>
         <button
           type="button"
           onClick={() => void copyInvite()}
@@ -527,10 +534,13 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           title={inviteLabel}
         >
           <Fa icon={copied ? "check" : "user-plus"} />
+          <span>{t("Invite")}</span>
         </button>
         <button type="button" onClick={() => openSettings("signaling")} aria-label={t("Settings")}>
           <Fa icon="gears" />
+          <span>{t("Settings")}</span>
         </button>
+        </div> : null}
         <button type="button" className="is-exit" onClick={leaveRoom} aria-label={t("Leave meeting")}>
           <Fa icon="phone-slash" />
         </button>

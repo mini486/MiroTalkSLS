@@ -120,7 +120,7 @@ export function LocalVideo({
           <Fa icon="microphone-slash" />
         </span>
       ) : null}
-      <span className="mt-name">{label}{activeSpeaker ? <span className="mt-speaking-indicator" aria-label="Speaking"> · Speaking</span> : null}</span>
+      <span className="mt-name">{label}{activeSpeaker ? <span className="mt-speaking-indicator" > · 発言中</span> : null}</span>
     </div>
   );
 }

@@ -3,6 +3,46 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 export type Language = "en" | "ja";
 
 const translations: Record<string, string> = {
+  "Connecting to public WebTorrent trackers…": "接続先を探しています…",
+  "Could not answer a peer offer.": "相手への接続応答に失敗しました。",
+  "Could not create WebRTC offers.": "接続の準備に失敗しました。",
+  "Disconnected": "切断されました",
+  "Files must be 2 MB or smaller.": "ファイルは2MB以下にしてください。",
+  "Peer-to-peer data channel connected.": "相手と接続しました。",
+  "Change profile photo": "プロフィール写真を変更",
+  "Set profile photo": "プロフィール写真を設定",
+  "Full screen": "全画面表示",
+  "Microphone off": "マイクオフ",
+  "Mirror video": "映像を左右反転",
+  "Raised hand": "挙手中",
+  "Speaking": "発言中",
+  "Ask anything": "何でも質問してください",
+  "Back to room chat": "全体チャットに戻る",
+  "Cancel edit": "編集をやめる",
+  "Cancel reply": "返信をやめる",
+  "Clear whiteboard": "ホワイトボードを消去",
+  "Close search": "検索を閉じる",
+  "Copy message": "メッセージをコピー",
+  "Create poll": "投票を作成",
+  "Delete message": "メッセージを削除",
+  "Download shared notes": "共有メモを保存",
+  "Edit message": "メッセージを編集",
+  "Export whiteboard": "ホワイトボードを書き出す",
+  "Poll question": "投票の質問",
+  "Remove option": "選択肢を削除",
+  "Search messages": "メッセージを検索",
+  "Shared meeting notes": "会議の共有メモ",
+  "Shared whiteboard drawing area": "共有ホワイトボード",
+  "Undo last stroke": "1つ前に戻す",
+  "Unpin message": "固定を解除",
+  "Whiteboard text": "ホワイトボードの文字",
+  "Meeting video grid": "参加者の映像",
+  "Microphone input level": "マイクの入力レベル",
+  "Remove": "削除",
+  "Toggle video mirror": "左右反転の切り替え",
+  "More": "その他",
+  "Raise hand": "挙手する",
+  "Lower hand": "手を下げる",
   "About": "概要",
   "Features": "機能",
   "FAQ": "よくある質問",
@@ -188,7 +228,7 @@ const LanguageContext = createContext<LanguageContextValue | null>(null);
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState<Language>(() => {
     const saved = globalThis.localStorage?.getItem("mt_language");
-    return saved === "ja" ? "ja" : "en";
+    return saved === "en" ? "en" : "ja";
   });
 
   const setLanguage = (next: Language) => {
