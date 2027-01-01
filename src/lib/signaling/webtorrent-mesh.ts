@@ -63,6 +63,7 @@ export interface MeshFileMessage {
   size: number;
   data: Uint8Array;
   sentAt: string;
+  directPeerId?: string;
 }
 
 export interface WebTorrentMeshCallbacks {
@@ -95,7 +96,7 @@ interface PeerEntry {
   chatWindowStartedAt: number;
   chatMessagesInWindow: number;
   seenMessageIds: Set<string>;
-  incomingFiles: Map<string, { name: string; type: string; size: number; totalChunks: number; chunks: Map<number, Uint8Array>; received: number; startedAt: number }>;
+  incomingFiles: Map<string, { name: string; type: string; size: number; totalChunks: number; chunks: Map<number, Uint8Array>; received: number; startedAt: number; direct: boolean }>;
   qualityTimer: ReturnType<typeof setInterval>;
 }
 
@@ -306,12 +307,13 @@ export class WebTorrentMesh {
     for (const peer of this.peers.values()) if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(encoded);
   }
 
-  async sendFile(file: File, onProgress?: (percent: number) => void): Promise<void> {
+  async sendFile(file: File, onProgress?: (percent: number) => void, targetPeerId?: string): Promise<void> {
     if (file.size <= 0 || file.size > MAX_SHARED_FILE_SIZE) throw new Error("Files must be 2 MB or smaller.");
     const bytes = new Uint8Array(await file.arrayBuffer());
     const id = crypto.randomUUID();
     const totalChunks = Math.ceil(bytes.length / FILE_CHUNK_BYTES);
-    const targets = [...this.peers.values()].filter((peer) => peer.channel?.readyState === "open");
+    const candidates = targetPeerId ? [this.peers.get(targetPeerId)] : [...this.peers.values()];
+    const targets = candidates.filter((peer): peer is PeerEntry => Boolean(peer?.channel && peer.channel.readyState === "open"));
     onProgress?.(0);
     if (targets.length === 0) { onProgress?.(100); return; }
     for (const [peerIndex, peer] of targets.entries()) {
@@ -321,7 +323,7 @@ export class WebTorrentMesh {
         while (channel.readyState === "open" && channel.bufferedAmount > MAX_DATA_CHANNEL_BUFFERED_AMOUNT) await new Promise((resolve) => setTimeout(resolve, 20));
         if (channel.readyState === "open") channel.send(JSON.stringify(payload));
       };
-      await send({ type: "file-start", id, name: file.name.slice(0, 120), mime: file.type.slice(0, 120) || "application/octet-stream", size: file.size, totalChunks });
+      await send({ type: "file-start", id, name: file.name.slice(0, 120), mime: file.type.slice(0, 120) || "application/octet-stream", size: file.size, totalChunks, direct: Boolean(targetPeerId) });
       for (let index = 0; index < totalChunks && channel.readyState === "open"; index += 1) {
         const chunk = bytes.subarray(index * FILE_CHUNK_BYTES, Math.min((index + 1) * FILE_CHUNK_BYTES, bytes.length));
         await send({ type: "file-chunk", id, index, data: bytesToBase64(chunk) });
@@ -695,9 +697,9 @@ export class WebTorrentMesh {
       const data = safeJson(event.data);
       if (!data || typeof data["type"] !== "string") return;
       if (data["type"] === "file-start") {
-        const id = data["id"], name = data["name"], mime = data["mime"], size = data["size"], totalChunks = data["totalChunks"];
-        if (typeof id !== "string" || id.length > 128 || typeof name !== "string" || name.length > 120 || typeof mime !== "string" || mime.length > 120 || typeof size !== "number" || !Number.isInteger(size) || size < 1 || size > MAX_SHARED_FILE_SIZE || typeof totalChunks !== "number" || totalChunks !== Math.ceil(size / FILE_CHUNK_BYTES) || entry.incomingFiles.size >= MAX_INCOMING_FILES_PER_PEER) return;
-        entry.incomingFiles.set(id, { name, type: mime, size, totalChunks, chunks: new Map(), received: 0, startedAt: Date.now() });
+        const id = data["id"], name = data["name"], mime = data["mime"], size = data["size"], totalChunks = data["totalChunks"], direct = data["direct"];
+        if (typeof id !== "string" || id.length > 128 || typeof name !== "string" || name.length > 120 || typeof mime !== "string" || mime.length > 120 || typeof size !== "number" || !Number.isInteger(size) || size < 1 || size > MAX_SHARED_FILE_SIZE || typeof totalChunks !== "number" || totalChunks !== Math.ceil(size / FILE_CHUNK_BYTES) || (direct !== undefined && typeof direct !== "boolean") || entry.incomingFiles.size >= MAX_INCOMING_FILES_PER_PEER) return;
+        entry.incomingFiles.set(id, { name, type: mime, size, totalChunks, chunks: new Map(), received: 0, startedAt: Date.now(), direct: direct === true });
         return;
       }
       if (data["type"] === "file-chunk") {
@@ -721,7 +723,7 @@ export class WebTorrentMesh {
         const bytes = new Uint8Array(transfer.size);
         let offset = 0;
         for (let index = 0; index < transfer.totalChunks; index += 1) { const chunk = transfer.chunks.get(index); if (!chunk) return; bytes.set(chunk, offset); offset += chunk.length; }
-        this.callbacks.onFile({ id, peerId: entry.id, author: entry.name, name: transfer.name, type: transfer.type, size: transfer.size, data: bytes, sentAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
+        this.callbacks.onFile({ id, peerId: entry.id, author: entry.name, name: transfer.name, type: transfer.type, size: transfer.size, data: bytes, sentAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), ...(transfer.direct ? { directPeerId: entry.id } : {}) });
         return;
       }
       if (data["type"] === "hello") {

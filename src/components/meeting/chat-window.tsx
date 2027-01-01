@@ -55,7 +55,7 @@ interface ChatWindowProps {
   onCreatePoll: (question: string, options: string[]) => void;
   onVotePoll: (pollId: string, optionIndex: number) => void;
   onSendGif: (url: string, title: string) => void;
-  onSendFile: (file: File) => void;
+  onSendFile: (file: File, directPeerId?: string) => void;
   fileTransferProgress?: number | null;
   onClear: () => void;
   displayName: string;
@@ -754,7 +754,7 @@ export function ChatWindow(props: ChatWindowProps) {
           </div>
         ) : null}
         <div className="mt-composer">
-          <input ref={fileInputRef} type="file" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) props.onSendFile(file); event.target.value = ""; }} />
+          <input ref={fileInputRef} type="file" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) props.onSendFile(file, activeDmPeerId ?? undefined); event.target.value = ""; }} />
           <textarea
             rows={1}
             value={draft}
@@ -782,7 +782,7 @@ export function ChatWindow(props: ChatWindowProps) {
           />
           {!activeDmPeerId ? <button type="button" className="mt-attach-button" onClick={() => setGifOpen((value) => !value)} aria-label={t("GIF")} aria-expanded={gifOpen}><span>GIF</span></button> : null}
           {!activeDmPeerId ? <button type="button" className="mt-attach-button" onClick={() => setPollOpen((value) => !value)} aria-label="Create poll" aria-expanded={pollOpen}><Fa icon="chart-bar" /></button> : null}
-          {!activeDmPeerId ? <button type="button" className="mt-attach-button" onClick={() => fileInputRef.current?.click()} aria-label={t("Share file")} title={t("Share file")}><Fa icon="paperclip" /></button> : null}
+          <button type="button" className="mt-attach-button" onClick={() => fileInputRef.current?.click()} aria-label={t("Share file")} title={activeDmPeerId ? "個別にファイルを送信" : t("Share file")}><Fa icon="paperclip" /></button>
           <button
             type="button"
             onClick={() => setEmojiOpen((value) => !value)}
