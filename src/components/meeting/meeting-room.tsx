@@ -84,6 +84,13 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   const [settings, setSettings] = useState<AppSettings>(() => createDefaultSettings());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [serverReady, setServerReady] = useState(false);
+  // The sender of a direct message that just arrived; the chat window opens that conversation.
+  const [incomingDm, setIncomingDm] = useState<string | null>(null);
+  const showIncomingDm = (peerId: string) => {
+    setIncomingDm(peerId);
+    setPanelOpen(true);
+    setView("chat");
+  };
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("signaling");
   const [view, setView] = useState<ChatView>("chat");
   const [panelOpen, setPanelOpen] = useState(false);
@@ -173,6 +180,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         onPeerLeft: (peerId) => { setPeers((current) => current.filter((peer) => peer.id !== peerId)); setWhiteboardCursors((current) => current.filter((cursor) => cursor.peerId !== peerId)); },
         onMessage: (message) => {
           setMessages((current) => [...current, { ...message, isRemote: true }]);
+          if (message.directPeerId) showIncomingDm(message.directPeerId);
         },
         onMessageReceipt: (receipt: MeshMessageReceipt) => {
           setMessages((current) => current.map((message) => message.id === receipt.messageId ? { ...message, receiptStatus: receipt.status } : message));
@@ -228,6 +236,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         onFile: (file: MeshFileMessage) => {
           const blob = new Blob([new Uint8Array(file.data).buffer], { type: file.type || "application/octet-stream" });
           setMessages((current) => [...current, { id: file.id, author: file.author, body: "", sentAt: file.sentAt, isRemote: true, attachmentUrl: URL.createObjectURL(blob), attachmentName: file.name, attachmentSize: file.size, ...(file.directPeerId ? { directPeerId: file.directPeerId } : {}) }]);
+          if (file.directPeerId) showIncomingDm(file.directPeerId);
         },
       },
     });
@@ -657,6 +666,8 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         <ChatWindow
           view={view}
           onViewChange={setView}
+          incomingDm={incomingDm}
+          onIncomingDmHandled={() => setIncomingDm(null)}
           docked={docked}
           onDockedChange={setDocked}
           dockWidth={dockWidth}

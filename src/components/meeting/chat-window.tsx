@@ -45,6 +45,8 @@ export type ChatView = "chat" | "people" | "whiteboard";
 interface ChatWindowProps {
   view: ChatView;
   onViewChange: (view: ChatView) => void;
+  incomingDm: string | null;
+  onIncomingDmHandled: () => void;
   docked: boolean;
   onDockedChange: (docked: boolean) => void;
   dockWidth: number;
@@ -302,6 +304,18 @@ export function ChatWindow(props: ChatWindowProps) {
   const threadMessages = activeDmPeerId
     ? messages.filter((message) => message.directPeerId === activeDmPeerId)
     : messages.filter((message) => !message.directPeerId);
+  useEffect(() => {
+    const peerId = props.incomingDm;
+    if (!peerId) return;
+    props.onIncomingDmHandled();
+    // Never move a half-written message to someone else's conversation.
+    if (peerId === activeDmPeerId || ((draft.trim() || editingMessageId) && !geminiActive)) return;
+    setActiveDmPeerId(peerId);
+    setGeminiActive(false);
+    setReplyingTo(null);
+    windowRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
+  }, [props.incomingDm]);
+
   useEffect(() => {
     if (view !== "chat" || !activeDmPeerId) return;
     const count = messages.filter((message) => message.directPeerId === activeDmPeerId && message.isRemote).length;
