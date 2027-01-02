@@ -263,8 +263,8 @@
   pointer-events: none;
 }
 .mt-hand-raised {
-  top: -14px;
-  left: -14px;
+  top: -8px;
+  left: -8px;
   right: auto;
   z-index: 8;
   width: 46px;
