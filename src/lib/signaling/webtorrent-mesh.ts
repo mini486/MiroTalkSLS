@@ -385,6 +385,28 @@ export class WebTorrentMesh {
   async connect(endpoints: readonly string[]): Promise<void> {
     if (this.stopped) throw new Error("This meeting session has already stopped.");
     if (endpoints.length === 0) throw new Error("Add at least one WebTorrent tracker URL.");
+    if (this.stabilityModeEnabled) {
+      try {
+        const response = await fetch("https://mirotalksls-gemini-api.onrender.com/api/turn-credentials", {
+          method: "GET",
+          cache: "no-store",
+        });
+        if (!response.ok) throw new Error(`TURN credentials unavailable (${response.status}).`);
+        const data: unknown = await response.json();
+        if (typeof data !== "object" || data === null || !Array.isArray((data as { iceServers?: unknown }).iceServers)) {
+          throw new Error("The TURN server returned invalid ICE settings.");
+        }
+        const turnServers = (data as { iceServers: RTCIceServer[] }).iceServers;
+        if (turnServers.length === 0 || !turnServers.some((server) => {
+          const urls = Array.isArray(server.urls) ? server.urls : [server.urls];
+          return urls.some((url) => url.startsWith("turn:") || url.startsWith("turns:"));
+        })) throw new Error("No TURN relay was returned.");
+        this.rtcConfig.iceServers = [...this.rtcConfig.iceServers, ...turnServers];
+        this.callbacks.onStatus("Connection priority mode: Cloudflare TURN is ready.");
+      } catch (error) {
+        this.callbacks.onStatus(error instanceof Error ? `TURN unavailable; trying direct P2P: ${error.message}` : "TURN unavailable; trying direct P2P.");
+      }
+    }
     this.infoHash = await roomInfoHash(this.roomCode);
     const uniqueEndpoints = [...new Set(endpoints)];
     this.callbacks.onStatus("Connecting to public WebTorrent trackers…");
