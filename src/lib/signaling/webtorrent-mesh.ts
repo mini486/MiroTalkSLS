@@ -386,27 +386,28 @@ export class WebTorrentMesh {
   async connect(endpoints: readonly string[]): Promise<void> {
     if (this.stopped) throw new Error("This meeting session has already stopped.");
     if (endpoints.length === 0) throw new Error("Add at least one WebTorrent tracker URL.");
-    if (this.stabilityModeEnabled) {
-      try {
-        const response = await fetch("https://mirotalksls-gemini-api.onrender.com/api/turn-credentials", {
-          method: "GET",
-          cache: "no-store",
-        });
-        if (!response.ok) throw new Error(`TURN credentials unavailable (${response.status}).`);
-        const data: unknown = await response.json();
-        if (typeof data !== "object" || data === null || !Array.isArray((data as { iceServers?: unknown }).iceServers)) {
-          throw new Error("The TURN server returned invalid ICE settings.");
-        }
-        const turnServers = (data as { iceServers: RTCIceServer[] }).iceServers;
-        if (turnServers.length === 0 || !turnServers.some((server) => {
-          const urls = Array.isArray(server.urls) ? server.urls : [server.urls];
-          return urls.some((url) => url.startsWith("turn:") || url.startsWith("turns:"));
-        })) throw new Error("No TURN relay was returned.");
-        this.rtcConfig.iceServers = [...this.rtcConfig.iceServers, ...turnServers];
-        this.callbacks.onStatus("Connection priority mode: ExpressTURN relay is ready.");
-      } catch (error) {
-        this.callbacks.onStatus(error instanceof Error ? `ExpressTURN unavailable; trying direct P2P: ${error.message}` : "ExpressTURN unavailable; trying direct P2P.");
+    // Always make TURN candidates available. ICE prefers a viable direct path and
+    // selects the TURN relay automatically when direct connectivity is not possible.
+    // Merely fetching credentials does not route media through TURN.
+    try {
+      const response = await fetch("https://mirotalksls-gemini-api.onrender.com/api/turn-credentials", {
+        method: "GET",
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error(`TURN credentials unavailable (${response.status}).`);
+      const data: unknown = await response.json();
+      if (typeof data !== "object" || data === null || !Array.isArray((data as { iceServers?: unknown }).iceServers)) {
+        throw new Error("The TURN server returned invalid ICE settings.");
       }
+      const turnServers = (data as { iceServers: RTCIceServer[] }).iceServers;
+      if (turnServers.length === 0 || !turnServers.some((server) => {
+        const urls = Array.isArray(server.urls) ? server.urls : [server.urls];
+        return urls.some((url) => url.startsWith("turn:") || url.startsWith("turns:"));
+      })) throw new Error("No TURN relay was returned.");
+      this.rtcConfig.iceServers = [...this.rtcConfig.iceServers, ...turnServers];
+      this.callbacks.onStatus("ExpressTURN fallback is ready; ICE will use it when direct P2P is unavailable.");
+    } catch (error) {
+      this.callbacks.onStatus(error instanceof Error ? `ExpressTURN unavailable; trying direct P2P: ${error.message}` : "ExpressTURN unavailable; trying direct P2P.");
     }
     this.infoHash = await roomInfoHash(this.roomCode);
     const uniqueEndpoints = [...new Set(endpoints)];
