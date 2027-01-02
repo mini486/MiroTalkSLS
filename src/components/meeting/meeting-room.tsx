@@ -659,6 +659,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     >
       <ConnectionBanner
         meshRef={meshRef}
+        peerDisconnected={peers.some((peer) => peer.state === "disconnected")}
         onBeforeReload={() => {
           globalThis.sessionStorage?.setItem(
             REJOIN_KEY,
