@@ -40,12 +40,13 @@ import { useLanguage } from "@/lib/language";
 import { AudioPanel } from "./audio-panel";
 import { Icon, type IconName } from "./icon";
 
-export type SettingsTab = "language" | "signaling" | "webrtc" | "diagnostics" | "audio" | "video";
+export type SettingsTab = "language" | "signaling" | "webrtc" | "connection" | "diagnostics" | "audio" | "video";
 
 const TABS: ReadonlyArray<readonly [SettingsTab, string, IconName]> = [
   ["language", "Language", "language"],
   ["signaling", "Signaling", "signal"],
   ["webrtc", "WebRTC", "wifi"],
+  ["connection", "Connection", "wifi"],
   ["audio", "Audio", "audio"],
   ["video", "Video", "video"],
   ["diagnostics", "Diagnostics", "activity"],
@@ -66,6 +67,7 @@ interface SettingsDraft {
   endpointTexts: Record<SignalingKind, string>;
   iceText: string;
   iceTransportPolicy: "all" | "relay";
+  stabilityMode: boolean;
 }
 
 function createDraft(settings: AppSettings): SettingsDraft {
@@ -78,6 +80,7 @@ function createDraft(settings: AppSettings): SettingsDraft {
     },
     iceText: stringifyIceServers(settings.webrtc.iceServers),
     iceTransportPolicy: settings.webrtc.iceTransportPolicy,
+    stabilityMode: settings.connection.stabilityMode,
   };
 }
 
@@ -141,6 +144,7 @@ export function SettingsDialog({
       onSave({
         signaling: { adapter: draft.adapter, endpoints },
         webrtc: { iceServers, iceTransportPolicy: draft.iceTransportPolicy },
+        connection: { stabilityMode: draft.stabilityMode },
       });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Settings could not be saved.");
@@ -184,7 +188,7 @@ export function SettingsDialog({
         </DialogHeader>
 
         <Tabs value={tab} onValueChange={(value) => setTab(value as SettingsTab)} className="mt-2">
-          <TabsList className="grid h-auto w-full grid-cols-6 bg-secondary">
+          <TabsList className="grid h-auto w-full grid-cols-7 bg-secondary">
             {TABS.map(([value, label, icon]) => (
               <TabsTrigger key={value} value={value} title={t(label)} className="flex-col gap-1 px-1 py-1.5 data-[state=active]:bg-background">
                 <Icon name={icon} />
@@ -331,6 +335,18 @@ export function SettingsDialog({
                 </SelectContent>
               </Select>
             </div>
+          </TabsContent>
+
+          <TabsContent value="connection" className="space-y-5 pt-4">
+            <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+              <div className="flex items-center gap-2 text-sm font-medium"><Wifi className="h-4 w-4 text-primary" />{t("Connection stability mode")}</div>
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">{t("Independent from Video quality settings. Uses multiple STUN services, a larger ICE candidate pool, longer candidate gathering, and a lower video bitrate to improve the chance of establishing a direct connection.")}</p>
+            </div>
+            <label className="flex items-center justify-between gap-4 rounded-xl border bg-background p-4">
+              <span><strong className="block text-sm font-medium">{t("Prioritize connection success")}</strong><small className="mt-1 block text-xs text-muted-foreground">{t("Uses up to 160 kbps video per peer. Audio and chat are unchanged.")}</small></span>
+              <input type="checkbox" className="h-4 w-4 accent-primary" checked={draft.stabilityMode} onChange={(event) => setDraft((current) => ({ ...current, stabilityMode: event.target.checked }))} />
+            </label>
+            <p className="text-xs leading-5 text-muted-foreground">{t("This can help on restrictive networks, but STUN cannot replace TURN. Some firewalls and symmetric NATs still require a working TURN relay.")}</p>
           </TabsContent>
 
           <TabsContent value="video" className="space-y-5 pt-4">
