@@ -346,7 +346,7 @@ export function SettingsDialog({
               <span><strong className="block text-sm font-medium">{t("Prioritize connection success")}</strong><small className="mt-1 block text-xs text-muted-foreground">{t("Uses up to 160 kbps video per peer. Audio and chat are unchanged.")}</small></span>
               <input type="checkbox" className="h-4 w-4 accent-primary" checked={draft.stabilityMode} onChange={(event) => setDraft((current) => ({ ...current, stabilityMode: event.target.checked }))} />
             </label>
-            <p className="text-xs leading-5 text-muted-foreground">{t("TURN credentials are issued only while the monthly usage check is available and below the 800 GB safety limit. If usage cannot be verified, new TURN credentials are paused; direct P2P may still work.")}</p>
+            <p className="text-xs leading-5 text-muted-foreground">{t("TURN credentials are issued only while the monthly usage check is available and below the ExpressTURN usage. If usage cannot be verified, new TURN credentials status; direct P2P may still work.")}</p>
             <TurnUsageMeter t={t} />
           </TabsContent>
 
@@ -407,56 +407,50 @@ export function SettingsDialog({
   );
 }
 
-function TurnUsageMeter({ t }: { t: (text: string, values?: Record<string, string | number>) => string }) {
-  const [usage, setUsage] = useState<{ usedBytes: number; limitBytes: number; percent: number; blocked: boolean; month: string; updatedAt: string } | null>(null);
-  const [error, setError] = useState(false);
+function TurnUsageMeter({ t }: { t: (text: string) => string }) {
+  const [usedBytes, setUsedBytes] = useState<number | null>(null);
+  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
 
   useEffect(() => {
     let active = true;
-    const refresh = async () => {
-      try {
-        const response = await fetch("https://mirotalksls-gemini-api.onrender.com/api/turn-usage", { cache: "no-store" });
-        if (!response.ok) throw new Error("Usage unavailable");
-        const result = await response.json();
-        if (!active || typeof result.usedBytes !== "number" || typeof result.limitBytes !== "number") return;
-        setUsage(result);
-        setError(false);
-      } catch {
-        if (active) setError(true);
+    const refresh = () => {
+      const currentMonth = new Date().toISOString().slice(0, 7);
+      const key = "mt_turn_estimate_" + currentMonth;
+      const value = Number(globalThis.localStorage?.getItem(key) ?? 0);
+      if (active) {
+        setMonth(currentMonth);
+        setUsedBytes(Number.isFinite(value) && value >= 0 ? value : 0);
       }
     };
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), 60_000);
+    refresh();
+    const timer = window.setInterval(refresh, 10_000);
+    window.addEventListener("mt-turn-usage-update", refresh);
+    window.addEventListener("storage", refresh);
     return () => {
       active = false;
       window.clearInterval(timer);
+      window.removeEventListener("mt-turn-usage-update", refresh);
+      window.removeEventListener("storage", refresh);
     };
   }, []);
 
-  const formatGb = (bytes: number) => (bytes / 1_000_000_000).toLocaleString(undefined, { maximumFractionDigits: 1 });
+  const estimatedGb = usedBytes === null ? "—" : (usedBytes / 1_000_000_000).toLocaleString(undefined, { maximumFractionDigits: 2 });
   return (
     <section className="space-y-3 rounded-xl border bg-background p-4" aria-live="polite">
       <div className="flex items-center justify-between gap-3">
-        <strong className="text-sm">{t("Cloudflare TURN monthly usage")}</strong>
-        <span className="text-xs text-muted-foreground">{usage?.month ?? "—"}</span>
+        <strong className="text-sm">{t("ExpressTURN estimated monthly usage")}</strong>
+        <span className="text-xs text-muted-foreground">{month}</span>
       </div>
-      {usage ? (
-        <>
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="text-2xl font-semibold tabular-nums">{formatGb(usage.usedBytes)} GB</span>
-            <span className="text-xs text-muted-foreground">/ {formatGb(usage.limitBytes)} GB</span>
-          </div>
-          <div className="h-3 overflow-hidden rounded-full bg-secondary">
-            <div className={usage.blocked ? "h-full rounded-full bg-destructive" : "h-full rounded-full bg-primary"} style={{ width: `${Math.min(100, usage.percent)}%` }} />
-          </div>
-          <p className={usage.blocked ? "text-xs font-medium text-destructive" : "text-xs text-muted-foreground"}>
-            {usage.blocked ? t("800 GB safety limit reached. New TURN credentials are paused.") : `${Math.round(usage.percent * 10) / 10}% ${t("of the 800 GB safety limit used.")}`}
-          </p>
-          <p className="text-xs leading-5 text-muted-foreground">{t("Usage data can be delayed by about 30 seconds. This meter includes account-wide TURN egress, but not any separate SFU usage that shares Cloudflare's Realtime free allowance.")}</p>
-        </>
-      ) : (
-        <p className="text-xs leading-5 text-muted-foreground">{error ? t("Usage meter unavailable. New TURN credentials are paused until usage can be verified.") : t("Loading monthly usage…")}</p>
-      )}
+      <div className="flex items-baseline gap-2">
+        <span className="text-2xl font-semibold tabular-nums">{estimatedGb}</span>
+        <span className="text-sm text-muted-foreground">GB</span>
+      </div>
+      <p className="text-xs leading-5 text-muted-foreground">
+        {t("Estimated from relay candidate WebRTC byte counters on this browser. This is not an official ExpressTURN usage report and is not shared across devices or participants.")}
+      </p>
+      <p className="text-xs leading-5 text-muted-foreground">
+        {t("The estimate may be lower than provider billing because it is collected locally and browser statistics can vary.")}
+      </p>
     </section>
   );
 }
