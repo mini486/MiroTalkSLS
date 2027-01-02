@@ -194,6 +194,7 @@ const MAX_SHARED_FILE_SIZE = 2 * 1024 * 1024;
 const FILE_CHUNK_BYTES = 48 * 1024;
 const MAX_INCOMING_FILES_PER_PEER = 2;
 const ICE_GATHERING_TIMEOUT = 12_000;
+const STABILITY_ICE_GATHERING_TIMEOUT = 18_000;
 /** Some networks never report "complete", so send what we have after a short wait. */
 const ICE_CANDIDATE_WAIT = 2_500;
 const ICE_PUBLIC_CANDIDATE_WAIT = 300;
@@ -252,7 +253,7 @@ function waitForIceGathering(pc: RTCPeerConnection): Promise<void> {
     const soft = setTimeout(() => {
       if (pc.localDescription?.sdp.includes("a=candidate:")) finish();
     }, ICE_CANDIDATE_WAIT);
-    const timeout = setTimeout(finish, ICE_GATHERING_TIMEOUT);
+    const timeout = setTimeout(finish, timeoutMs);
     pc.addEventListener("icegatheringstatechange", onChange);
     pc.addEventListener("icecandidate", onCandidate);
   });
@@ -339,6 +340,7 @@ export class WebTorrentMesh {
   private readonly rtcConfig: WebRtcConfig;
   private readonly callbacks: WebTorrentMeshCallbacks;
   private lowBandwidthEnabled = false;
+  private stabilityModeEnabled = false;
   private readonly peerId = randomBytes(20);
   private infoHash = "";
   private readonly sockets = new Map<string, WebSocket>();
@@ -363,6 +365,7 @@ export class WebTorrentMesh {
     localStream: MediaStream | null;
     rtcConfig: WebRtcConfig;
     lowBandwidthEnabled?: boolean;
+    stabilityModeEnabled?: boolean;
     callbacks: WebTorrentMeshCallbacks;
     uuid?: string;
   }) {
@@ -375,6 +378,7 @@ export class WebTorrentMesh {
     this.localVideoEnabled = options.localStream?.getVideoTracks().some((track) => track.enabled) ?? false;
     this.rtcConfig = options.rtcConfig;
     this.lowBandwidthEnabled = options.lowBandwidthEnabled ?? false;
+    this.stabilityModeEnabled = options.stabilityModeEnabled ?? false;
     this.callbacks = options.callbacks;
   }
 
@@ -885,7 +889,7 @@ export class WebTorrentMesh {
           this.bindDataChannel(entry, entry.channel);
           const offer = await entry.pc.createOffer();
           await entry.pc.setLocalDescription(offer);
-          await waitForIceGathering(entry.pc);
+          await waitForIceGathering(entry.pc, this.stabilityModeEnabled ? STABILITY_ICE_GATHERING_TIMEOUT : ICE_GATHERING_TIMEOUT);
           if (!entry.pc.localDescription) throw new Error("The browser did not create a local description.");
           offers.push({ offer: entry.pc.localDescription.toJSON(), offer_id: offerId });
         } catch (error) {
@@ -1006,6 +1010,7 @@ export class WebTorrentMesh {
     const pc = new RTCPeerConnection({
       iceServers: this.rtcConfig.iceServers,
       iceTransportPolicy: this.rtcConfig.iceTransportPolicy,
+      iceCandidatePoolSize: this.stabilityModeEnabled ? 4 : 0,
     });
     const entry: PeerEntry = {
       id,
@@ -1292,7 +1297,7 @@ export class WebTorrentMesh {
   private adaptVideoBitrate(entry: PeerEntry, quality: MeshPeer["quality"]): void {
     entry.lastQuality = quality;
     const adaptiveBitrate = quality === "poor" ? 350_000 : quality === "fair" ? 800_000 : quality === "good" ? 1_500_000 : 900_000;
-    const targetBitrate = this.lowBandwidthEnabled ? Math.min(adaptiveBitrate, 220_000) : adaptiveBitrate;
+    const targetBitrate = Math.min(adaptiveBitrate, this.stabilityModeEnabled ? 160_000 : this.lowBandwidthEnabled ? 220_000 : adaptiveBitrate);
     if (entry.appliedVideoBitrate === targetBitrate) return;
     const sender = entry.pc.getSenders().find((item) => item.track?.kind === "video");
     if (!sender) return;
