@@ -282,3 +282,7 @@
   width: 17px;
   height: 17px;
 }
+
+/* 挙手マークは右下へ。左上のマイク表示と重ならず、タイルの外にはみ出さない位置。 */
+.mt-tile .mt-hand-raised { top: auto; left: auto; right: 8px; bottom: 8px; }
+.mt-tile.has-raised-hand .mt-name { max-width: calc(100% - 58px); }
