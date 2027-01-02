@@ -288,6 +288,16 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
 
   const [inviteOpen, setInviteOpen] = useState(false);
 
+  // 入室して数秒たっても誰もいなければ、招待画面を一度だけ開く
+  const peerCountRef = useRef(0);
+  peerCountRef.current = peers.length;
+  const inRoom = stage !== "precall";
+  useEffect(() => {
+    if (!inRoom) return;
+    const timer = window.setTimeout(() => { if (peerCountRef.current === 0) setInviteOpen(true); }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [inRoom]);
+
   const copyInvite = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
