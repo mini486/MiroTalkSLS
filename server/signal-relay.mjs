@@ -60,7 +60,24 @@ export function attachSignalRelay(server, { allowedOrigin }) {
 
   server.on("upgrade", onUpgrade);
 
+  // Phones often vanish without closing the socket; ping to drop those.
+  const heartbeat = setInterval(() => {
+    for (const socket of wss.clients) {
+      if (socket.isAlive === false) {
+        socket.terminate();
+        continue;
+      }
+      socket.isAlive = false;
+      socket.ping();
+    }
+  }, 30_000);
+  heartbeat.unref?.();
+
   wss.on("connection", (socket) => {
+    socket.isAlive = true;
+    socket.on("pong", () => {
+      socket.isAlive = true;
+    });
     socket.on("message", (raw, isBinary) => {
       if (isBinary || raw.length > MAX_MESSAGE_BYTES) return;
       let message;
@@ -129,9 +146,12 @@ export function attachSignalRelay(server, { allowedOrigin }) {
 
       const offers = Array.isArray(message.offers) ? message.offers : [];
       if (offers.length === 0) return;
-      const recipients = [...room.entries()].filter(
-        ([id, target]) => id !== peerId && target.readyState === WebSocket.OPEN,
-      );
+      // Shuffled, so that stale entries cannot keep taking every offer.
+      const recipients = [...room.entries()]
+        .filter(([id, target]) => id !== peerId && target.readyState === WebSocket.OPEN)
+        .map((entry) => [Math.random(), entry])
+        .sort((a, b) => a[0] - b[0])
+        .map(([, entry]) => entry);
       const count = Math.min(offers.length, recipients.length);
       for (let index = 0; index < count; index += 1) {
         const item = offers[index];
@@ -152,6 +172,7 @@ export function attachSignalRelay(server, { allowedOrigin }) {
   });
 
   return () => {
+    clearInterval(heartbeat);
     server.off("upgrade", onUpgrade);
     for (const socket of wss.clients) socket.close();
     wss.close();

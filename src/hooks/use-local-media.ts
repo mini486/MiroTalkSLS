@@ -108,10 +108,25 @@ export function useLocalMedia() {
       setDevices((await navigator.mediaDevices.enumerateDevices?.()) ?? []);
     } catch (caught) {
       setError(mediaErrorMessage(caught));
+      // The old tracks are already stopped; keeping them would send a black picture.
+      if (streamRef.current?.getTracks().every((track) => track.readyState === "ended")) {
+        cameraStreamRef.current = null;
+        setActiveStream(null);
+      }
     } finally {
       setIsStarting(false);
     }
   }, [audioEnabled, autoGainControlEnabled, echoCancellationEnabled, lowBandwidthEnabled, noiseSuppressionEnabled, setActiveStream, videoEnabled]);
+
+  // Phones can end the camera or mic while the app is in the background.
+  useEffect(() => {
+    const recover = () => {
+      if (document.visibilityState !== "visible" || screenStreamRef.current) return;
+      if (streamRef.current?.getTracks().some((track) => track.readyState === "ended")) void startPreview();
+    };
+    document.addEventListener("visibilitychange", recover);
+    return () => document.removeEventListener("visibilitychange", recover);
+  }, [startPreview]);
 
   const stopPreview = useCallback(() => {
     stopTracks(streamRef.current);

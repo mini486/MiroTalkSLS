@@ -45,10 +45,31 @@ export function LocalVideo({
   const videoRef = useRef<HTMLVideoElement>(null);
   const tileRef = useRef<HTMLDivElement>(null);
   const [flipped, setFlipped] = useState(false);
-  const showVideo = Boolean(stream) && !cameraOff;
+  // Until a first frame arrives a video element is just black, so keep the avatar up.
+  const [hasFrames, setHasFrames] = useState(false);
+  const showVideo = Boolean(stream) && !cameraOff && hasFrames;
 
   useEffect(() => {
-    if (videoRef.current) videoRef.current.srcObject = stream;
+    const video = videoRef.current;
+    setHasFrames(false);
+    if (!video) return;
+    video.srcObject = stream;
+    const update = () => setHasFrames(video.videoWidth > 0);
+    // Some phones block autoplay with sound; retry on the next tap.
+    const play = () => {
+      if (video.paused) void video.play()?.catch(() => undefined);
+    };
+    const events = ["loadedmetadata", "resize", "playing"] as const;
+    events.forEach((name) => video.addEventListener(name, update));
+    video.addEventListener("loadedmetadata", play);
+    document.addEventListener("pointerdown", play);
+    update();
+    play();
+    return () => {
+      events.forEach((name) => video.removeEventListener(name, update));
+      video.removeEventListener("loadedmetadata", play);
+      document.removeEventListener("pointerdown", play);
+    };
   }, [stream]);
 
   return (

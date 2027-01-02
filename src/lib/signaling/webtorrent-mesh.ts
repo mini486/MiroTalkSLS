@@ -158,6 +158,10 @@ interface PeerEntry {
 const TRACKER_ANNOUNCE_INTERVAL = 30_000;
 const MAX_TRACKER_OFFERS = 3;
 const MAX_PEERS = 5;
+/** Offers stay answerable for a minute, so every tracker needs its own share of them. */
+const MAX_PENDING_OFFERS = 24;
+const CONNECT_TIMEOUT = 25_000;
+const DISCONNECTED_TIMEOUT = 10_000;
 const MAX_CHAT_MESSAGES_PER_WINDOW = 12;
 const CHAT_RATE_WINDOW_MS = 10_000;
 const MAX_SEEN_CHAT_IDS = 200;
@@ -737,10 +741,7 @@ export class WebTorrentMesh {
   private async createOffers(): Promise<Array<{ offer: RTCSessionDescriptionInit; offer_id: string }>> {
     if (this.stopped) return [];
     const offers: Array<{ offer: RTCSessionDescriptionInit; offer_id: string }> = [];
-    const availableSlots = canAcceptPeer(this.peers.size, this.pendingOffers.size)
-      ? MAX_PEERS - this.peers.size - this.pendingOffers.size
-      : 0;
-    const count = Math.min(MAX_TRACKER_OFFERS, availableSlots);
+    const count = Math.max(0, Math.min(MAX_TRACKER_OFFERS, MAX_PEERS - this.peers.size, MAX_PENDING_OFFERS - this.pendingOffers.size));
     for (let index = 0; index < count; index += 1) {
         if (this.stopped) break;
         const offerIdBytes = randomBytes(20);
@@ -827,6 +828,7 @@ export class WebTorrentMesh {
       this.pendingOfferTimers.delete(offerId);
       this.peers.set(remoteId, entry);
       entry.id = remoteId;
+      this.dropUnlessConnected(entry, CONNECT_TIMEOUT);
       if (existing) {
         clearInterval(existing.qualityTimer);
         entry.name = existing.name;
@@ -850,6 +852,7 @@ export class WebTorrentMesh {
       const entry = this.createPeerEntry(remoteId);
       entry.answeredRemoteOffer = true;
       this.peers.set(remoteId, entry);
+      this.dropUnlessConnected(entry, CONNECT_TIMEOUT);
       try {
         await entry.pc.setRemoteDescription(data["offer"] as RTCSessionDescriptionInit);
         // Answer with sendrecv on both slots so tracks can be added to them at any time.
@@ -922,8 +925,21 @@ export class WebTorrentMesh {
     pc.onconnectionstatechange = () => {
       this.publishPeer(entry);
       if (pc.connectionState === "failed" || pc.connectionState === "closed") this.removeEntry(entry);
+      else if (pc.connectionState === "disconnected") this.dropUnlessConnected(entry, DISCONNECTED_TIMEOUT);
     };
     return entry;
+  }
+
+  /**
+   * A half-open connection would make us ignore every new offer from that person,
+   * so give up on it and look for them again.
+   */
+  private dropUnlessConnected(entry: PeerEntry, delay: number): void {
+    setTimeout(() => {
+      if (this.stopped || this.peers.get(entry.id) !== entry || entry.pc.connectionState === "connected") return;
+      this.removePeer(entry.id);
+      void this.announceToConnectedTrackers();
+    }, delay);
   }
 
   private bindDataChannel(entry: PeerEntry, channel: RTCDataChannel): void {
