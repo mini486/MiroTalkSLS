@@ -73,7 +73,7 @@ export function LocalVideo({
   }, [stream]);
 
   return (
-    <div ref={tileRef} className={cn("mt-tile", pinned && "is-pinned", activeSpeaker && "is-speaking", className)}>
+    <div ref={tileRef} className={cn("mt-tile", pinned && "is-pinned", activeSpeaker && "is-speaking", handRaised && "has-raised-hand", className)}>
       {/* The video stays mounted when the camera is off so remote audio keeps playing. */}
       {stream ? (
         <video
