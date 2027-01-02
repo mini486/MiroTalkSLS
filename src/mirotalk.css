@@ -576,6 +576,36 @@
   .mt-tile-bar button[aria-pressed="true"] {
     background: #ffffff24;
   }
+  .mt-quality-badge {
+    position: absolute;
+    right: 8px;
+    bottom: 48px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 8px;
+    border: 1px solid #ffffff20;
+    border-radius: 999px;
+    background: #121214c9;
+    color: #e5e7eb;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    backdrop-filter: blur(6px);
+    pointer-events: none;
+  }
+  .mt-quality-badge.is-good { color: #6ee7b7; }
+  .mt-quality-badge.is-fair { color: #facc75; }
+  .mt-quality-badge.is-poor { color: #fca5a5; }
+  .mt-quality-badge.is-unknown { color: #a1a1aa; }
+  .mt-quality-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    flex: none;
+  }
   .mt-name {
     position: absolute;
     left: 10px;

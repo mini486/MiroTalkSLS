@@ -416,6 +416,7 @@ const translations: Record<string, string> = {
   "Connecting to the signaling server. This can take up to a minute.": "シグナリングサーバーに接続中です。1分ほどかかることがあります。",
   "Continue anyway": "このまま進む",
   "Reconnecting to signaling server…": "シグナリングサーバーに再接続中…",
+  "Reconnecting to participant…": "相手との接続を再確立中…",
   "The page will reload once the connection is back.": "接続が戻ると、ページを再読み込みします。",
   "Back online": "オンラインに戻りました",
   "Connection restored successfully": "接続が回復しました",
