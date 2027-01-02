@@ -40,12 +40,13 @@ import { useLanguage } from "@/lib/language";
 import { AudioPanel } from "./audio-panel";
 import { Icon, type IconName } from "./icon";
 
-export type SettingsTab = "language" | "signaling" | "webrtc" | "diagnostics" | "audio" | "video";
+export type SettingsTab = "language" | "signaling" | "webrtc" | "connection" | "diagnostics" | "audio" | "video";
 
 const TABS: ReadonlyArray<readonly [SettingsTab, string, IconName]> = [
   ["language", "Language", "language"],
   ["signaling", "Signaling", "signal"],
   ["webrtc", "WebRTC", "wifi"],
+  ["connection", "Connection", "wifi"],
   ["audio", "Audio", "audio"],
   ["video", "Video", "video"],
   ["diagnostics", "Diagnostics", "activity"],
@@ -66,6 +67,7 @@ interface SettingsDraft {
   endpointTexts: Record<SignalingKind, string>;
   iceText: string;
   iceTransportPolicy: "all" | "relay";
+  stabilityMode: boolean;
 }
 
 function createDraft(settings: AppSettings): SettingsDraft {
@@ -78,6 +80,7 @@ function createDraft(settings: AppSettings): SettingsDraft {
     },
     iceText: stringifyIceServers(settings.webrtc.iceServers),
     iceTransportPolicy: settings.webrtc.iceTransportPolicy,
+    stabilityMode: settings.connection.stabilityMode,
   };
 }
 
@@ -141,6 +144,7 @@ export function SettingsDialog({
       onSave({
         signaling: { adapter: draft.adapter, endpoints },
         webrtc: { iceServers, iceTransportPolicy: draft.iceTransportPolicy },
+        connection: { stabilityMode: draft.stabilityMode },
       });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Settings could not be saved.");
@@ -184,7 +188,7 @@ export function SettingsDialog({
         </DialogHeader>
 
         <Tabs value={tab} onValueChange={(value) => setTab(value as SettingsTab)} className="mt-2">
-          <TabsList className="grid h-auto w-full grid-cols-6 bg-secondary">
+          <TabsList className="grid h-auto w-full grid-cols-7 bg-secondary">
             {TABS.map(([value, label, icon]) => (
               <TabsTrigger key={value} value={value} title={t(label)} className="flex-col gap-1 px-1 py-1.5 data-[state=active]:bg-background">
                 <Icon name={icon} />
@@ -333,13 +337,25 @@ export function SettingsDialog({
             </div>
           </TabsContent>
 
+          <TabsContent value="connection" className="space-y-5 pt-4">
+            <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+              <div className="flex items-center gap-2 text-sm font-medium"><Wifi className="h-4 w-4 text-primary" />{t("Connection stability mode")}</div>
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">{t("Independent from Video quality settings. Uses ExpressTURN relay when configured, a larger ICE candidate pool, longer candidate gathering, and a lower video bitrate to improve connection reliability.")}</p>
+            </div>
+            <label className="flex items-center justify-between gap-4 rounded-xl border bg-background p-4">
+              <span><strong className="block text-sm font-medium">{t("Prioritize connection success")}</strong><small className="mt-1 block text-xs text-muted-foreground">{t("Uses up to 160 kbps video per peer. Audio and chat are unchanged.")}</small></span>
+              <input type="checkbox" className="h-4 w-4 accent-primary" checked={draft.stabilityMode} onChange={(event) => setDraft((current) => ({ ...current, stabilityMode: event.target.checked }))} />
+            </label>
+            <TurnUsageMeter t={t} />
+          </TabsContent>
+
           <TabsContent value="video" className="space-y-5 pt-4">
             <div className="rounded-xl border bg-secondary p-4">
               <p className="text-sm font-medium">{t("Video quality")}</p>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">{t("Low bandwidth mode reduces camera resolution and frame rate to help on slower connections.")}</p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">{t("Prioritizes connection stability by reducing video quality and upload bandwidth. Audio and chat remain available.")}</p>
             </div>
             <label className="flex items-center justify-between gap-4 rounded-xl border bg-background p-4">
-              <span><strong className="block text-sm font-medium">{t("Low bandwidth mode")}</strong><small className="mt-1 block text-xs text-muted-foreground">{t("Use 360p at 15 fps when supported.")}</small></span>
+              <span><strong className="block text-sm font-medium">{t("Stability-first low speed mode")}</strong><small className="mt-1 block text-xs text-muted-foreground">{t("Camera: up to 360p at 15 fps. Video upload: capped at 220 kbps per peer.")}</small></span>
               <input type="checkbox" className="h-4 w-4 accent-primary" checked={media.lowBandwidthEnabled} onChange={media.toggleLowBandwidth} />
             </label>
           </TabsContent>
@@ -387,6 +403,54 @@ export function SettingsDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function TurnUsageMeter({ t }: { t: (text: string) => string }) {
+  const [usedBytes, setUsedBytes] = useState<number | null>(null);
+  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+
+  useEffect(() => {
+    let active = true;
+    const refresh = () => {
+      const currentMonth = new Date().toISOString().slice(0, 7);
+      const key = "mt_turn_estimate_" + currentMonth;
+      const value = Number(globalThis.localStorage?.getItem(key) ?? 0);
+      if (active) {
+        setMonth(currentMonth);
+        setUsedBytes(Number.isFinite(value) && value >= 0 ? value : 0);
+      }
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 10_000);
+    window.addEventListener("mt-turn-usage-update", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("mt-turn-usage-update", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
+
+  const estimatedGb = usedBytes === null ? "—" : (usedBytes / 1_000_000_000).toLocaleString(undefined, { maximumFractionDigits: 2 });
+  return (
+    <section className="space-y-3 rounded-xl border bg-background p-4" aria-live="polite">
+      <div className="flex items-center justify-between gap-3">
+        <strong className="text-sm">{t("ExpressTURN estimated monthly usage")}</strong>
+        <span className="text-xs text-muted-foreground">{month}</span>
+      </div>
+      <div className="flex items-baseline gap-2">
+        <span className="text-2xl font-semibold tabular-nums">{estimatedGb}</span>
+        <span className="text-sm text-muted-foreground">GB</span>
+      </div>
+      <p className="text-xs leading-5 text-muted-foreground">
+        {t("Estimated from relay candidate WebRTC byte counters on this browser. This is not an official ExpressTURN usage report and is not shared across devices or participants.")}
+      </p>
+      <p className="text-xs leading-5 text-muted-foreground">
+        {t("The estimate may be lower than provider billing because it is collected locally and browser statistics can vary.")}
+      </p>
+    </section>
   );
 }
 
