@@ -33,8 +33,11 @@ export function fitTiles(width: number, height: number, count: number) {
 
 export function VideoGrid({ media, displayName, profileAvatar = null, peers, handRaised, presenters, selfId, onActiveSpeakerChange }: VideoGridProps) {
   const { t } = useLanguage();
-  const connected = peers.filter((peer) => peer.state === "connected");
-  const count = connected.length + 1;
+  // Keep a tile visible while ICE/DTLS is connecting or temporarily disconnected.
+  // Hiding every non-connected peer made remote participants appear to vanish entirely.
+  const visiblePeers = peers.filter((peer) => peer.state !== "failed" && peer.state !== "closed");
+  const connected = visiblePeers.filter((peer) => peer.state === "connected");
+  const count = visiblePeers.length + 1;
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [pinned, setPinned] = useState<string | null>(null);
@@ -116,7 +119,7 @@ export function VideoGrid({ media, displayName, profileAvatar = null, peers, han
   }, []);
 
   const active =
-    pinned && (pinned === "local" || connected.some((peer) => peer.id === pinned)) ? pinned : null;
+    pinned && (pinned === "local" || visiblePeers.some((peer) => peer.id === pinned)) ? pinned : null;
   // One person alone on a tall phone screen fills the stage.
   const solo = count === 1 && size.height > size.width;
   const width = fitTiles(size.width, size.height, count);
@@ -149,7 +152,7 @@ export function VideoGrid({ media, displayName, profileAvatar = null, peers, han
         pinned={active === "local"}
         onTogglePin={togglePin("local")}
       />
-      {connected.map((peer) => (
+      {visiblePeers.map((peer) => (
         <LocalVideo
           key={peer.id}
           presenter={presenters.includes(peer.id)}
