@@ -177,6 +177,7 @@ interface PeerEntry {
   seenMessageIds: Set<string>;
   incomingFiles: Map<string, { name: string; type: string; size: number; totalChunks: number; chunks: Map<number, Uint8Array>; received: number; startedAt: number; direct: boolean }>;
   qualityTimer: ReturnType<typeof setInterval>;
+  lastRelayBytes: number;
 }
 
 const TRACKER_ANNOUNCE_INTERVAL = 30_000;
@@ -402,9 +403,9 @@ export class WebTorrentMesh {
           return urls.some((url) => url.startsWith("turn:") || url.startsWith("turns:"));
         })) throw new Error("No TURN relay was returned.");
         this.rtcConfig.iceServers = [...this.rtcConfig.iceServers, ...turnServers];
-        this.callbacks.onStatus("Connection priority mode: Cloudflare TURN is ready.");
+        this.callbacks.onStatus("Connection priority mode: ExpressTURN relay is ready.");
       } catch (error) {
-        this.callbacks.onStatus(error instanceof Error ? `TURN unavailable; trying direct P2P: ${error.message}` : "TURN unavailable; trying direct P2P.");
+        this.callbacks.onStatus(error instanceof Error ? `ExpressTURN unavailable; trying direct P2P: ${error.message}` : "ExpressTURN unavailable; trying direct P2P.");
       }
     }
     this.infoHash = await roomInfoHash(this.roomCode);
@@ -1051,6 +1052,7 @@ export class WebTorrentMesh {
       chatMessagesInWindow: 0,
       seenMessageIds: new Set<string>(),
       incomingFiles: new Map(),
+      lastRelayBytes: 0,
       qualityTimer: setInterval(() => this.publishPeer(entry), 3_000),
     };
     pc.ontrack = (event) => {
@@ -1354,6 +1356,17 @@ export class WebTorrentMesh {
       let rttMs: number | undefined;
       let received = 0;
       let lost = 0;
+      let relayPair = false;
+      let relayBytes = 0;
+      const candidateTypes = new Map<string, string>();
+      stats.forEach((raw) => {
+        const report = raw as RTCStats & Record<string, unknown>;
+        if (report.type === "local-candidate" || report.type === "remote-candidate") {
+          const id = report["id"];
+          const candidateType = report["candidateType"];
+          if (typeof id === "string" && typeof candidateType === "string") candidateTypes.set(id, candidateType);
+        }
+      });
       stats.forEach((raw) => {
         const report = raw as RTCStats & Record<string, unknown>;
         if (
@@ -1363,6 +1376,13 @@ export class WebTorrentMesh {
           typeof report["currentRoundTripTime"] === "number"
         ) {
           rttMs = Math.round(report["currentRoundTripTime"] * 1000);
+          const localId = report["localCandidateId"];
+          const remoteId = report["remoteCandidateId"];
+          relayPair = candidateTypes.get(String(localId)) === "relay" || candidateTypes.get(String(remoteId)) === "relay";
+        }
+        if (report.type === "inbound-rtp" || report.type === "outbound-rtp") {
+          const bytes = report["bytesReceived"] ?? report["bytesSent"];
+          if (typeof bytes === "number") relayBytes += bytes;
         }
         if (
           report.type === "inbound-rtp" &&
@@ -1372,6 +1392,19 @@ export class WebTorrentMesh {
           if (typeof report["packetsLost"] === "number") lost += Math.max(0, report["packetsLost"]);
         }
       });
+      if (relayPair && relayBytes >= entry.lastRelayBytes) {
+        const delta = relayBytes - entry.lastRelayBytes;
+        if (delta > 0) {
+          const month = new Date().toISOString().slice(0, 7);
+          const key = "mt_turn_estimate_" + month;
+          try {
+            const previous = Number(globalThis.localStorage?.getItem(key) || 0);
+            globalThis.localStorage?.setItem(key, String(previous + delta));
+            globalThis.dispatchEvent(new Event("mt-turn-usage-update"));
+          } catch { /* Usage estimate is optional and local to this browser. */ }
+        }
+      }
+      entry.lastRelayBytes = relayBytes;
       const lossPercent = received + lost > 0 ? (lost / (received + lost)) * 100 : 0;
       const quality: MeshPeer["quality"] = rttMs === undefined
         ? "unknown"
