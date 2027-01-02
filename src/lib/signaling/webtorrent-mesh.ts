@@ -1,5 +1,26 @@
 import type { WebRtcConfig } from "../webrtc/config";
 
+export interface RoomState {
+  presenters: string[];
+  granted: string[];
+  joinLock: boolean;
+  lobby: boolean;
+  password: boolean;
+  rules: string[];
+}
+
+export interface RoomMessage {
+  type: "welcome" | "state" | "waiting" | "password" | "locked" | "banned" | "rejected" | "ejected" | "command" | "lobbyList" | "removed";
+  state?: RoomState;
+  wrong?: boolean;
+  by?: string;
+  reason?: string;
+  ban?: boolean;
+  command?: "mute" | "hide" | "stopScreen";
+  peers?: Array<{ id: string; name: string }>;
+  peerId?: string;
+}
+
 export interface MeshPeer {
   id: string;
   name: string;
@@ -113,6 +134,8 @@ export interface MeshFileMessage {
 
 export interface WebTorrentMeshCallbacks {
   onStatus: (status: string) => void;
+  /** Messages about the presenter role and room security, from the signaling server. */
+  onRoom?: (message: RoomMessage) => void;
   onPeer: (peer: MeshPeer) => void;
   onPeerLeft: (peerId: string) => void;
   onMessage: (message: MeshChatMessage) => void;
@@ -324,6 +347,12 @@ export class WebTorrentMesh {
   private readonly retryTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private announceTimer: ReturnType<typeof setInterval> | null = null;
   private stopped = false;
+  private readonly uuid: string;
+  private password = "";
+  /** False until the signaling server lets us into the room. */
+  private admitted = false;
+  private gateTimer: ReturnType<typeof setTimeout> | null = null;
+  private primaryEndpoint = "";
 
   constructor(options: {
     roomCode: string;
@@ -332,7 +361,9 @@ export class WebTorrentMesh {
     localStream: MediaStream | null;
     rtcConfig: WebRtcConfig;
     callbacks: WebTorrentMeshCallbacks;
+    uuid?: string;
   }) {
+    this.uuid = options.uuid ?? toHex(randomBytes(16));
     this.roomCode = options.roomCode;
     this.displayName = options.displayName.trim().slice(0, 48) || "Guest";
     this.profileAvatar = options.profileAvatar ?? null;
@@ -349,6 +380,7 @@ export class WebTorrentMesh {
     this.infoHash = await roomInfoHash(this.roomCode);
     const uniqueEndpoints = [...new Set(endpoints)];
     this.callbacks.onStatus("Connecting to public WebTorrent trackers…");
+    this.primaryEndpoint = uniqueEndpoints[0] ?? "";
     for (const endpoint of uniqueEndpoints) this.openTracker(endpoint);
     this.announceTimer = setInterval(() => {
       void this.announceToConnectedTrackers();
@@ -654,6 +686,11 @@ export class WebTorrentMesh {
     }
   }
 
+  /** Our own id, as the server and the other peers know it. */
+  get id(): string {
+    return toHex(this.peerId);
+  }
+
   /** True while at least one signaling connection is open. */
   hasOpenSignaling(): boolean {
     return [...this.sockets.values()].some((socket) => socket.readyState === WebSocket.OPEN);
@@ -662,6 +699,7 @@ export class WebTorrentMesh {
   disconnect(): void {
     if (this.stopped) return;
     this.stopped = true;
+    this.closeGate();
     if (this.announceTimer) clearInterval(this.announceTimer);
     for (const timer of this.retryTimers.values()) clearTimeout(timer);
     this.retryTimers.clear();
@@ -700,11 +738,16 @@ export class WebTorrentMesh {
     socket.onopen = () => {
       if (this.stopped) return;
       this.callbacks.onStatus(`WebTorrent tracker connected: ${endpoint}`);
-      void this.announce(endpoint);
+      if (endpoint === this.primaryEndpoint) this.hello();
+      else void this.announce(endpoint);
     };
     socket.onmessage = (event: MessageEvent<unknown>) => {
       if (typeof event.data !== "string") return;
       const data = safeJson(event.data);
+      if (data?.["action"] === "room") {
+        if (endpoint === this.primaryEndpoint) this.handleRoomMessage(data as unknown as RoomMessage);
+        return;
+      }
       if (!data || data["action"] !== "announce") return;
       if (data["failure reason"]) {
         this.callbacks.onStatus(`Tracker rejected announce: ${String(data["failure reason"])}`);
@@ -718,8 +761,51 @@ export class WebTorrentMesh {
     socket.onclose = () => {
       if (this.sockets.get(endpoint) === socket) this.sockets.delete(endpoint);
       this.announcedEndpoints.delete(endpoint);
+      if (endpoint === this.primaryEndpoint) this.closeGate();
       if (!this.stopped) this.scheduleReconnect(endpoint);
     };
+  }
+
+  /** Send an order or a room setting. The server ignores it unless we are a presenter. */
+  sendRoom(message: Record<string, unknown>): void {
+    const socket = this.sockets.get(this.primaryEndpoint);
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+    socket.send(JSON.stringify({ ...message, action: "room", info_hash: this.infoHash, peer_id: toBinary(this.peerId) }));
+  }
+
+  enterPassword(password: string): void {
+    this.password = password;
+    this.hello();
+  }
+
+  private hello(): void {
+    this.closeGate();
+    this.sendRoom({ type: "hello", uuid: this.uuid, name: this.displayName, password: this.password });
+    // A relay that does not know about rooms never answers; carry on without host features.
+    this.gateTimer = setTimeout(() => this.openGate(), 3000);
+  }
+
+  private openGate(): void {
+    if (this.admitted) return;
+    this.admitted = true;
+    void this.announceToConnectedTrackers();
+  }
+
+  private closeGate(): void {
+    this.admitted = false;
+    if (this.gateTimer) clearTimeout(this.gateTimer);
+    this.gateTimer = null;
+  }
+
+  private handleRoomMessage(message: RoomMessage): void {
+    if (message.type !== "state" && message.type !== "command" && message.type !== "lobbyList" && message.type !== "removed") {
+      // The server answered, so wait for it to let us in.
+      if (this.gateTimer) clearTimeout(this.gateTimer);
+      this.gateTimer = null;
+    }
+    if (message.type === "welcome") this.openGate();
+    if (message.type === "removed" && message.peerId) this.removePeer(message.peerId);
+    this.callbacks.onRoom?.(message);
   }
 
   private scheduleReconnect(endpoint: string): void {
@@ -740,7 +826,7 @@ export class WebTorrentMesh {
 
   private async announce(endpoint: string): Promise<void> {
     const socket = this.sockets.get(endpoint);
-    if (!socket || socket.readyState !== WebSocket.OPEN || this.stopped) return;
+    if (!socket || socket.readyState !== WebSocket.OPEN || this.stopped || !this.admitted) return;
     try {
       const offers = await this.createOffers();
       if (this.stopped || socket.readyState !== WebSocket.OPEN) return;

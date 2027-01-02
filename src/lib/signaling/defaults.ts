@@ -3,11 +3,9 @@ import type { SignalingKind, SignalingSettings } from "./types";
 export const defaultSignalingSettings: SignalingSettings = {
   adapter: "webtorrent",
   endpoints: {
+    // Only our relay: public trackers would let people around the room lock and lobby.
     webtorrent: [
       "wss://mirotalksls-gemini-api.onrender.com/signal",
-      "wss://tracker.openwebtorrent.com",
-      "wss://tracker.btorrent.xyz",
-      "wss://tracker.webtorrent.dev",
     ],
     nostr: ["wss://relay.damus.io", "wss://nos.lol"],
     mqtt: ["wss://broker.emqx.io:8084/mqtt"],

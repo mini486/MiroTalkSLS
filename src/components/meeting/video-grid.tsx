@@ -10,6 +10,8 @@ interface VideoGridProps {
   profileAvatar?: string | null;
   peers: MeshPeer[];
   handRaised: boolean;
+  presenters: string[];
+  selfId: string;
   onActiveSpeakerChange: (peerId: string | null) => void;
 }
 
@@ -29,7 +31,7 @@ export function fitTiles(width: number, height: number, count: number) {
   return Math.max(0, Math.floor(best) - 1);
 }
 
-export function VideoGrid({ media, displayName, profileAvatar = null, peers, handRaised, onActiveSpeakerChange }: VideoGridProps) {
+export function VideoGrid({ media, displayName, profileAvatar = null, peers, handRaised, presenters, selfId, onActiveSpeakerChange }: VideoGridProps) {
   const { t } = useLanguage();
   const connected = peers.filter((peer) => peer.state === "connected");
   const count = connected.length + 1;
@@ -133,6 +135,7 @@ export function VideoGrid({ media, displayName, profileAvatar = null, peers, han
       aria-label={t("Meeting video grid")}
     >
       <LocalVideo
+        presenter={presenters.includes(selfId)}
         stream={media.stream}
         label={displayName.trim() || t("You")}
         avatarUrl={profileAvatar}
@@ -149,6 +152,7 @@ export function VideoGrid({ media, displayName, profileAvatar = null, peers, han
       {connected.map((peer) => (
         <LocalVideo
           key={peer.id}
+          presenter={presenters.includes(peer.id)}
           stream={peer.stream}
           label={t(peer.name)}
           avatarUrl={peer.avatar ?? null}

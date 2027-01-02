@@ -9,12 +9,13 @@ import {
 import { useLocalMedia, type LocalMediaController } from "@/hooks/use-local-media";
 import { createDefaultSettings, type AppSettings } from "@/lib/settings";
 import { normalizeRoomCode } from "@/lib/room-code";
-import { WebTorrentMesh, type MeshFileMessage, type MeshPeer, type MeshReaction, type MeshPoll, type MeshPollVote, type MeshSharedNotes, type MeshMessageReceipt, type MeshPinEvent, type MeshMessageEdit, type MeshMessageDelete, type MeshWhiteboardStroke, type MeshWhiteboardPoint, type MeshWhiteboardCursor } from "@/lib/signaling/webtorrent-mesh";
+import { WebTorrentMesh, type MeshFileMessage, type MeshPeer, type RoomMessage, type RoomState, type MeshReaction, type MeshPoll, type MeshPollVote, type MeshSharedNotes, type MeshMessageReceipt, type MeshPinEvent, type MeshMessageEdit, type MeshMessageDelete, type MeshWhiteboardStroke, type MeshWhiteboardPoint, type MeshWhiteboardCursor } from "@/lib/signaling/webtorrent-mesh";
 import { cn } from "@/lib/utils";
 import { ChatWindow, readWidth, type ChatMessage, type ChatPoll, type ChatView } from "./chat-window";
 import { currentDeviceId, deviceLabels, deviceList } from "./device-select";
 import { ConnectionBanner, readRejoin, REJOIN_KEY } from "./connection-banner";
 import { Icon } from "./icon";
+import { AccessScreen, ConfirmDialog, EMPTY_ROOM, HostDialog, LobbyPanel, peerUuid, type Access, type Confirm, type EveryoneAction, type PersonAction } from "./host";
 import { InviteDialog } from "./invite-dialog";
 import { LoadingScreen } from "./loading-screen";
 import { PreCall } from "./pre-call";
@@ -110,6 +111,76 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   const [whiteboardCursors, setWhiteboardCursors] = useState<MeshWhiteboardCursor[]>([]);
   const meshRef = useRef<WebTorrentMesh | null>(null);
 
+  // Presenter role and room security, as told by the signaling server.
+  const [room, setRoom] = useState<RoomState>(EMPTY_ROOM);
+  const [selfId, setSelfId] = useState("");
+  const [access, setAccess] = useState<Access>("ok");
+  const [accessDetail, setAccessDetail] = useState("");
+  const [lobby, setLobby] = useState<Array<{ id: string; name: string }>>([]);
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [hostOpen, setHostOpen] = useState(false);
+  const [notice, setNotice] = useState("");
+  const isPresenter = room.presenters.includes(selfId);
+  const blocked = (rule: string) => !isPresenter && room.rules.includes(rule);
+  const roomRef = useRef(room);
+  roomRef.current = room;
+  /** A rule also applies to what arrives from guests, in case their page ignores it. */
+  const fromBlockedGuest = (peerId: string, ...rules: string[]) =>
+    !roomRef.current.presenters.includes(peerId) && rules.some((rule) => roomRef.current.rules.includes(rule));
+  const sendRoom = (message: Record<string, unknown>) => meshRef.current?.sendRoom(message);
+  const showNotice = (text: string) => {
+    setNotice(text);
+    window.setTimeout(() => setNotice((current) => (current === text ? "" : current)), 4000);
+  };
+  const mediaRef = useRef(media);
+  mediaRef.current = media;
+  const onRoomRef = useRef<(message: RoomMessage) => void>(() => undefined);
+  onRoomRef.current = (message) => {
+    const current = mediaRef.current;
+    if (message.state) {
+      // The ref is read by incoming data before the next render.
+      roomRef.current = message.state;
+      setRoom(message.state);
+    }
+    if (message.type === "welcome") {
+      const id = meshRef.current?.id ?? "";
+      setSelfId(id);
+      setAccess("ok");
+      setAccessDetail("");
+      if (message.state && !message.state.presenters.includes(id)) {
+        if (message.state.rules.includes("audio_start_muted") && current.audioEnabled) current.toggleAudio();
+        if (message.state.rules.includes("video_start_hidden") && current.videoEnabled) current.toggleVideo();
+      }
+    } else if (message.type === "lobbyList") {
+      setLobby(message.peers ?? []);
+    } else if (message.type === "command") {
+      const name = message.by ?? "";
+      if (message.command === "mute" && current.audioEnabled) current.toggleAudio();
+      if (message.command === "hide" && current.videoEnabled) current.toggleVideo();
+      if (message.command === "stopScreen" && current.isScreenSharing) current.stopScreenShare();
+      showNotice(t(message.command === "mute" ? "{name} muted you" : message.command === "hide" ? "{name} turned off your camera" : "{name} stopped your screen sharing", { name }));
+    } else if (message.type === "ejected") {
+      meshRef.current?.disconnect();
+      meshRef.current = null;
+      current.stopPreview();
+      setPeers([]);
+      setAccess("ejected");
+      setAccessDetail([message.by, message.reason].filter(Boolean).join(": "));
+    } else if (message.type === "password") {
+      setAccess("password");
+      setAccessDetail(message.wrong ? "Wrong password" : "");
+    } else if (message.type === "waiting" || message.type === "locked" || message.type === "banned" || message.type === "rejected") {
+      setAccess(message.type);
+    }
+  };
+
+  // A rule switched on ends what a guest is already doing (camera and mic stay, as in MiroTalk).
+  const screenBlocked = blocked("screen_cant_share");
+  const handBlocked = blocked("hand_cant_raise");
+  useEffect(() => {
+    if (screenBlocked && media.isScreenSharing) media.stopScreenShare();
+  }, [screenBlocked, media.isScreenSharing]);
+
   const streamRef = useRef(media.stream);
   streamRef.current = media.stream;
   const chatVisible = panelOpen && view === "chat";
@@ -126,6 +197,10 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   useEffect(() => {
     meshRef.current?.setHandRaised(handRaised);
   }, [handRaised]);
+
+  useEffect(() => {
+    if (handBlocked) setHandRaised(false);
+  }, [handBlocked]);
 
   useEffect(() => {
     if (profileAvatar) globalThis.localStorage?.setItem("mt_profile_avatar", profileAvatar);
@@ -169,8 +244,10 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
       profileAvatar,
       localStream: streamRef.current,
       rtcConfig: settings.webrtc,
+      uuid: peerUuid(),
       callbacks: {
         onStatus: setSignalingStatus,
+        onRoom: (message) => onRoomRef.current(message),
         onPeer: (peer) => {
           setPeers((current) => {
             const next = current.filter((item) => item.id !== peer.id);
@@ -179,6 +256,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
         },
         onPeerLeft: (peerId) => { setPeers((current) => current.filter((peer) => peer.id !== peerId)); setWhiteboardCursors((current) => current.filter((cursor) => cursor.peerId !== peerId)); },
         onMessage: (message) => {
+          if (fromBlockedGuest(message.peerId, "chat_cant_use", message.directPeerId ? "chat_cant_privately" : "chat_cant_publicly")) return;
           setMessages((current) => [...current, { ...message, isRemote: true }]);
           if (message.directPeerId) showIncomingDm(message.directPeerId);
         },
@@ -201,6 +279,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           }));
         },
         onReaction: (reaction: MeshReaction) => {
+          if (fromBlockedGuest(reaction.peerId, "reactions_cant_send")) return;
           setMessages((current) => current.map((message) => {
             if (message.id !== reaction.messageId) return message;
             const reactions = (message.reactions ?? []).filter((item) => item.peerId !== reaction.peerId);
@@ -209,9 +288,11 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           }));
         },
         onPoll: (poll: MeshPoll) => {
+          if (fromBlockedGuest(poll.peerId, "polls_cant_use", "polls_cant_create")) return;
           setMessages((current) => [...current, { id: poll.id, author: poll.author, body: poll.question, sentAt: poll.sentAt, isRemote: true, poll: { question: poll.question, options: poll.options, votes: [] } }]);
         },
         onPollVote: (vote: MeshPollVote) => {
+          if (fromBlockedGuest(vote.peerId, "polls_cant_use")) return;
           setMessages((current) => current.map((message) => {
             if (message.id !== vote.pollId || !message.poll || vote.optionIndex >= message.poll.options.length) return message;
             const votes = message.poll.votes.filter((item) => item.peerId !== vote.peerId);
@@ -223,6 +304,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           setSharedNotes((current) => notes.updatedAt > current.updatedAt ? notes : current);
         },
         onWhiteboardStroke: (stroke: MeshWhiteboardStroke) => {
+          if (fromBlockedGuest(stroke.peerId, "whiteboard_cant_use")) return;
           setWhiteboardStrokes((current) => current.some((item) => item.id === stroke.id) ? current : [...current, stroke].slice(-30));
         },
         onWhiteboardClear: () => setWhiteboardStrokes([]),
@@ -234,6 +316,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
             : current.filter((item) => item.peerId !== cursor.peerId));
         },
         onFile: (file: MeshFileMessage) => {
+          if (fromBlockedGuest(file.peerId, "chat_cant_use", "files_cant_share")) return;
           const blob = new Blob([new Uint8Array(file.data).buffer], { type: file.type || "application/octet-stream" });
           setMessages((current) => [...current, { id: file.id, author: file.author, body: "", sentAt: file.sentAt, isRemote: true, attachmentUrl: URL.createObjectURL(blob), attachmentName: file.name, attachmentSize: file.size, ...(file.directPeerId ? { directPeerId: file.directPeerId } : {}) }]);
           if (file.directPeerId) showIncomingDm(file.directPeerId);
@@ -300,12 +383,14 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   const [inviteOpen, setInviteOpen] = useState(false);
 
   // 入室して数秒たっても誰もいなければ、招待画面を一度だけ開く
+  const accessRef = useRef(access);
+  accessRef.current = access;
   const peerCountRef = useRef(0);
   peerCountRef.current = peers.length;
   const inRoom = stage !== "precall";
   useEffect(() => {
     if (!inRoom || rejoin) return; // 再接続での再読み込み後は開かない
-    const timer = window.setTimeout(() => { if (peerCountRef.current === 0) setInviteOpen(true); }, 5000);
+    const timer = window.setTimeout(() => { if (peerCountRef.current === 0 && accessRef.current === "ok") setInviteOpen(true); }, 5000);
     return () => window.clearTimeout(timer);
   }, [inRoom, rejoin]);
 
@@ -373,11 +458,52 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     meshRef.current?.sendGif(url, title, message.id, directPeerId);
   };
 
+  const personAction = (peerId: string, name: string, action: PersonAction) => {
+    if (action === "mute" || action === "hide" || action === "stopScreen") {
+      sendRoom({ type: "command", command: action, target: peerId });
+      return;
+    }
+    if (action === "makePresenter" || action === "removePresenter") {
+      const grant = action === "makePresenter";
+      const button = t(grant ? "Make presenter" : "Remove presenter role");
+      setConfirm({ title: button, button, text: t(grant ? "{name} will be able to moderate the room: mute or eject participants, lock the room..." : "{name} will no longer be able to moderate the room.", { name }), run: () => sendRoom({ type: "role", target: peerId, grant }) });
+      return;
+    }
+    const ban = action === "ban";
+    const button = t(ban ? "Ban participant" : "Eject participant");
+    setConfirm({
+      title: button,
+      button,
+      danger: true,
+      reason: true,
+      text: t(ban ? "Are you sure you want to ban {name}? They will not be able to join this room again." : "Are you sure you want to eject {name}?", { name }),
+      run: (reason) => sendRoom({ type: "eject", target: peerId, ban, reason }),
+    });
+  };
+
+  const everyoneAction = (action: EveryoneAction) => {
+    if (!peers.some((peer) => peer.state === "connected")) { showNotice(t("No participants detected")); return; }
+    const [title, text, button] = {
+      mute: ["Mute everyone except yourself?", "Once muted, you won't be able to unmute them, but they can unmute themselves at any time.", "Mute"],
+      hide: ["Hide everyone except yourself?", "Once hidden, you won't be able to unhide them, but they can unhide themselves at any time.", "Hide"],
+      stopScreen: ["Stop screen sharing for everyone except yourself?", "Once stopped, you won't be able to start them, but they can start screen sharing themselves at any time.", "Stop"],
+      eject: ["Eject everyone except yourself?", "Are you sure to want eject all participants from the room?", "Eject everyone"],
+    }[action] as [string, string, string];
+    setConfirm({
+      title: t(title),
+      text: t(text),
+      button: t(button),
+      danger: action === "eject",
+      run: () => sendRoom(action === "eject" ? { type: "eject", target: "all" } : { type: "command", command: action, target: "all" }),
+    });
+  };
+
   const updateWhiteboardCursor = (x: number, y: number, active: boolean) => {
     meshRef.current?.sendWhiteboardCursor(x, y, active);
   };
 
   const eraseWhiteboardAt = (x: number, y: number) => {
+    if (blocked("whiteboard_cant_use")) return;
     const removedIds = meshRef.current?.eraseWhiteboardAt(x, y) ?? [];
     if (removedIds.length > 0) {
       const removed = new Set(removedIds);
@@ -386,21 +512,25 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   };
 
   const addWhiteboardStroke = (color: string, points: MeshWhiteboardPoint[], shape: "freehand" | "line" | "rectangle" | "ellipse", width: number, fill: boolean) => {
+    if (blocked("whiteboard_cant_use")) { showNotice(t("The presenter has turned this off")); return; }
     const stroke = meshRef.current?.sendWhiteboardStroke(color, points, shape, width, fill);
     if (stroke) setWhiteboardStrokes((current) => [...current, stroke].slice(-30));
   };
 
   const addWhiteboardText = (text: string, color: string, point: MeshWhiteboardPoint) => {
+    if (blocked("whiteboard_cant_use")) { showNotice(t("The presenter has turned this off")); return; }
     const stroke = meshRef.current?.sendWhiteboardText(text, color, point);
     if (stroke) setWhiteboardStrokes((current) => [...current, stroke].slice(-30));
   };
 
   const undoWhiteboard = () => {
+    if (blocked("whiteboard_cant_use")) return;
     const strokeId = meshRef.current?.undoWhiteboardStroke();
     if (strokeId) setWhiteboardStrokes((current) => current.filter((stroke) => stroke.id !== strokeId));
   };
 
   const clearWhiteboard = () => {
+    if (blocked("whiteboard_cant_use")) return;
     setWhiteboardStrokes([]);
     meshRef.current?.clearWhiteboard();
   };
@@ -418,6 +548,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   };
 
   const votePoll = (pollId: string, optionIndex: number) => {
+    if (blocked("polls_cant_use")) { showNotice(t("The presenter has turned this off")); return; }
     setMessages((current) => current.map((message) => {
       if (message.id !== pollId || !message.poll || optionIndex < 0 || optionIndex >= message.poll.options.length) return message;
       const votes = message.poll.votes.filter((vote) => vote.peerId !== "local");
@@ -428,6 +559,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   };
 
   const reactToMessage = (messageId: string, emoji: string, directPeerId?: string) => {
+    if (blocked("reactions_cant_send")) { showNotice(t("The presenter has turned this off")); return; }
     const current = messages.find((message) => message.id === messageId);
     const existing = current?.reactions?.find((reaction) => reaction.peerId === "local");
     const nextEmoji = existing?.emoji === emoji ? null : emoji;
@@ -548,7 +680,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
       </button>
 
       <main className="mt-stage">
-        <VideoGrid media={media} displayName={displayName} profileAvatar={profileAvatar} peers={peers} handRaised={handRaised} onActiveSpeakerChange={setActiveSpeakerId} />
+        <VideoGrid media={media} displayName={displayName} profileAvatar={profileAvatar} peers={peers} handRaised={handRaised} presenters={room.presenters} selfId={selfId} onActiveSpeakerChange={setActiveSpeakerId} />
       </main>
 
       <nav className="mt-bar" aria-label={t("Meeting controls")}>
@@ -556,7 +688,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           <button
             type="button"
             className={cn(!micOn && "is-off")}
-            onClick={toggleMedia(media.toggleAudio)}
+            onClick={!micOn && blocked("audio_cant_unmute") ? () => showNotice(t("The presenter has blocked unmuting")) : toggleMedia(media.toggleAudio)}
             aria-label={t("Toggle microphone")}
           title={t("Toggle microphone")}
             aria-pressed={micOn}
@@ -569,7 +701,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           <button
             type="button"
             className={cn(!camOn && "is-off")}
-            onClick={toggleMedia(media.toggleVideo)}
+            onClick={!camOn && blocked("video_cant_unhide") ? () => showNotice(t("The presenter has blocked the camera")) : toggleMedia(media.toggleVideo)}
             disabled={media.isScreenSharing}
             aria-label={t("Toggle camera")}
           title={t("Toggle camera")}
@@ -583,7 +715,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           type="button"
           className={cn(media.isScreenSharing && "is-on")}
           onClick={() => void media.startScreenShare()}
-          disabled={media.isStarting}
+          disabled={media.isStarting || screenBlocked}
           aria-label={t("Toggle screen sharing")}
           title={t("Toggle screen sharing")}
           aria-pressed={media.isScreenSharing}
@@ -594,6 +726,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           type="button"
           className={cn(handRaised && "is-on")}
           onClick={() => setHandRaised((value) => !value)}
+          disabled={handBlocked}
           aria-label={t(handRaised ? "Lower hand" : "Raise hand")}
           aria-pressed={handRaised}
           title={t(handRaised ? "Lower hand" : "Raise hand")}
@@ -667,6 +800,14 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           view={view}
           onViewChange={setView}
           incomingDm={incomingDm}
+          blocked={blocked}
+          isPresenter={isPresenter}
+          selfId={selfId}
+          presenters={room.presenters}
+          granted={room.granted}
+          onPersonAction={personAction}
+          onEveryone={everyoneAction}
+          onRoomSettings={() => setHostOpen(true)}
           onIncomingDmHandled={() => setIncomingDm(null)}
           docked={docked}
           onDockedChange={setDocked}
@@ -711,6 +852,12 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
           activeSpeakerId={activeSpeakerId}
         />
       ) : null}
+
+      {isPresenter ? <LobbyPanel peers={lobby} send={sendRoom} /> : null}
+      {notice ? <div className="mt-notice" role="status">{notice}</div> : null}
+      <HostDialog open={hostOpen && isPresenter} onOpenChange={setHostOpen} room={room} send={sendRoom} />
+      <ConfirmDialog confirm={confirm} onClose={() => setConfirm(null)} />
+      <AccessScreen access={access} detail={accessDetail} onPassword={(password) => meshRef.current?.enterPassword(password)} onLeave={leaveRoom} />
 
       <InviteDialog open={inviteOpen} onOpenChange={setInviteOpen} copied={copied} onCopy={() => void copyInvite()} />
 

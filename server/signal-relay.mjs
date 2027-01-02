@@ -1,4 +1,5 @@
 import { WebSocket, WebSocketServer } from "ws";
+import { createRoomHost } from "./room-host.mjs";
 
 const SIGNAL_PATH = "/signal";
 const MAX_ROOM_PEERS = 64;
@@ -13,7 +14,7 @@ function isBinaryId(value) {
  * It relays SDP offers and answers only; media and data still use WebRTC
  * directly between browsers.
  */
-export function attachSignalRelay(server, { allowedOrigin }) {
+export function attachSignalRelay(server, { allowedOrigin, handoverMs, expireMs }) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
   const rooms = new Map();
   const sessions = new WeakMap();
@@ -31,6 +32,17 @@ export function attachSignalRelay(server, { allowedOrigin }) {
   function sendJson(socket, message) {
     if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
   }
+
+  const blocked = new WeakSet();
+  const host = createRoomHost({
+    send: sendJson,
+    dropFromSignaling(_infoHash, socket, block) {
+      if (block) blocked.add(socket);
+      removePeer(socket);
+    },
+    handoverMs,
+    expireMs,
+  });
 
   function reject(socket, infoHash, reason) {
     sendJson(socket, { action: "announce", info_hash: infoHash, "failure reason": reason });
@@ -86,7 +98,8 @@ export function attachSignalRelay(server, { allowedOrigin }) {
       } catch {
         return;
       }
-      if (!message || message.action !== "announce") return;
+      if (!message || (message.action !== "announce" && message.action !== "room")) return;
+      if (blocked.has(socket)) return;
 
       const infoHash = message.info_hash;
       const peerId = message.peer_id;
@@ -94,6 +107,12 @@ export function attachSignalRelay(server, { allowedOrigin }) {
         reject(socket, typeof infoHash === "string" ? infoHash : "", "Invalid info_hash or peer_id.");
         return;
       }
+
+      if (message.action === "room") {
+        host.handle(socket, message, infoHash, Buffer.from(peerId, "binary").toString("hex"));
+        return;
+      }
+      if (message.event !== "stopped" && !host.mayAnnounce(socket, infoHash, Buffer.from(peerId, "binary").toString("hex"))) return;
 
       const previous = sessions.get(socket);
       if (previous && (previous.infoHash !== infoHash || previous.peerId !== peerId)) {
@@ -167,8 +186,12 @@ export function attachSignalRelay(server, { allowedOrigin }) {
       }
     });
 
-    socket.on("close", () => removePeer(socket));
-    socket.on("error", () => removePeer(socket));
+    const gone = () => {
+      removePeer(socket);
+      host.leave(socket);
+    };
+    socket.on("close", gone);
+    socket.on("error", gone);
   });
 
   return () => {

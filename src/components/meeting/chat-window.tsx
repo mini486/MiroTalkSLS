@@ -43,6 +43,15 @@ export interface ChatMessage {
 export type ChatView = "chat" | "people" | "whiteboard";
 
 interface ChatWindowProps {
+  /** Rules of the presenter that apply to me. */
+  blocked: (rule: string) => boolean;
+  isPresenter: boolean;
+  selfId: string;
+  presenters: string[];
+  granted: string[];
+  onPersonAction: (peerId: string, name: string, action: PersonAction) => void;
+  onEveryone: (action: EveryoneAction) => void;
+  onRoomSettings: () => void;
   view: ChatView;
   onViewChange: (view: ChatView) => void;
   incomingDm: string | null;
@@ -256,6 +265,8 @@ function MessageContent({ body }: { body: string }) {
   );
 }
 
+import type { EveryoneAction, PersonAction } from "./host";
+
 export function ChatWindow(props: ChatWindowProps) {
   const { view, docked, messages, peers, media } = props;
   const { t, language } = useLanguage();
@@ -304,6 +315,8 @@ export function ChatWindow(props: ChatWindowProps) {
   const threadMessages = activeDmPeerId
     ? messages.filter((message) => message.directPeerId === activeDmPeerId)
     : messages.filter((message) => !message.directPeerId);
+  const chatOff = !props.isPresenter && (props.blocked("chat_cant_use") || props.blocked(activeDmPeerId ? "chat_cant_privately" : "chat_cant_publicly"));
+
   useEffect(() => {
     const peerId = props.incomingDm;
     if (!peerId) return;
@@ -445,6 +458,7 @@ export function ChatWindow(props: ChatWindowProps) {
   };
 
   const send = () => {
+    if (chatOff) return;
     const body = draft.trim();
     if (!body) return;
     if (editingMessageId) {
@@ -559,8 +573,22 @@ export function ChatWindow(props: ChatWindowProps) {
       <aside className="mt-sidebar">
         <header className="mt-msger-header" onPointerDown={drag}>
           <h3>{t("Participants ({n})", { n: connected.length + 1 })}</h3>
-          <button type="button" className="mt-invite" onClick={props.onInvite}>
-            <Icon name="user-plus" /> {props.inviteLabel}
+          {props.isPresenter ? (
+            <>
+              <button type="button" onClick={props.onRoomSettings} aria-label={t("Room settings")} title={t("Room settings")}><Icon name="shield" /></button>
+              <DropdownMenu>
+                <DropdownMenuTrigger aria-label={t("Everyone")} title={t("Everyone")}><Icon name="more" /></DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="mt-dropdown">
+                  <DropdownMenuItem onSelect={() => props.onEveryone("mute")}><Icon name="mic-off" /> {t("Mute everyone")}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => props.onEveryone("hide")}><Icon name="video-off" /> {t("Hide everyone")}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => props.onEveryone("stopScreen")}><Icon name="screen" /> {t("Stop screen sharing for everyone")}</DropdownMenuItem>
+                  <DropdownMenuItem className="mt-host-danger-item" onSelect={() => props.onEveryone("eject")}><Icon name="leave-call" /> {t("Eject everyone")}</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          ) : null}
+          <button type="button" className="mt-invite" onClick={props.onInvite} aria-label={props.inviteLabel} title={props.inviteLabel}>
+            <Icon name="user-plus" /> {props.isPresenter ? null : props.inviteLabel}
           </button>
           <button
             type="button"
@@ -616,13 +644,13 @@ export function ChatWindow(props: ChatWindowProps) {
               >
                 {person.avatar ? <img src={person.avatar} alt="" /> : getAvatarInitials(person.name)}
               </span>
-              <span className="mt-person-name">{person.name}{person.handRaised ? <span className="mt-hand-raised-inline" title={t("Raised hand")}> <Icon name="hand" /></span> : null}{person.isSpeaking ? <span className="mt-speaking-inline"> {t("Speaking")}</span> : null}</span>
+              <span className="mt-person-name">{props.presenters.includes(person.local ? props.selfId : person.id) ? <span className="mt-crown" title={t("Presenter")}><Icon name="crown" /></span> : null}{person.name}{person.handRaised ? <span className="mt-hand-raised-inline" title={t("Raised hand")}> <Icon name="hand" /></span> : null}{person.isSpeaking ? <span className="mt-speaking-inline"> {t("Speaking")}</span> : null}</span>
               <>
             <Icon name={person.mic ? "mic" : "mic-off"} className={cn(!person.mic && "is-off")} />
             <Icon name={person.cam ? "video" : "video-off"} className={cn(!person.cam && "is-off")} />
             {!person.local ? (
               <>
-                <small>{t(person.screenSharing ? "Sharing screen" : "connected")}</small>
+                {person.screenSharing ? <small>{t("Sharing screen")}</small> : null}
                 <small className={cn("mt-peer-quality", person.quality ? `is-${person.quality}` : "is-unknown")} title={person.rttMs !== undefined ? t("Round-trip time: {n} ms", { n: person.rttMs }) : t("Connection quality is being measured")}>{t(person.quality === "good" ? "Good" : person.quality === "fair" ? "Fair" : person.quality === "poor" ? "Unstable" : "Measuring")}{person.rttMs !== undefined ? ` · ${person.rttMs}ms` : ""}</small>
               </>
             ) : null}
@@ -632,6 +660,20 @@ export function ChatWindow(props: ChatWindowProps) {
                   <Icon name="message" />
                   {person.unreadCount > 0 ? <span className="mt-dm-unread">{person.unreadCount > 99 ? "99+" : person.unreadCount}</span> : null}
                 </button>
+              ) : null}
+              {!person.local && props.isPresenter ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger className="mt-person-menu" aria-label={t("Manage {name}", { name: person.name })}><Icon name="more" /></DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="mt-dropdown">
+                    <DropdownMenuItem disabled={!person.mic} onSelect={() => props.onPersonAction(person.id, person.name, "mute")}><Icon name="mic-off" /> {t("Mute")}</DropdownMenuItem>
+                    <DropdownMenuItem disabled={!person.cam} onSelect={() => props.onPersonAction(person.id, person.name, "hide")}><Icon name="video-off" /> {t("Hide")}</DropdownMenuItem>
+                    {person.screenSharing ? <DropdownMenuItem onSelect={() => props.onPersonAction(person.id, person.name, "stopScreen")}><Icon name="screen" /> {t("Stop screen sharing")}</DropdownMenuItem> : null}
+                    {!props.presenters.includes(person.id) ? <DropdownMenuItem onSelect={() => props.onPersonAction(person.id, person.name, "makePresenter")}><Icon name="crown" /> {t("Make presenter")}</DropdownMenuItem> : null}
+                    {props.granted.includes(person.id) ? <DropdownMenuItem onSelect={() => props.onPersonAction(person.id, person.name, "removePresenter")}><Icon name="crown" /> {t("Remove presenter role")}</DropdownMenuItem> : null}
+                    <DropdownMenuItem className="mt-host-danger-item" onSelect={() => props.onPersonAction(person.id, person.name, "eject")}><Icon name="user-x" /> {t("Eject participant")}</DropdownMenuItem>
+                    <DropdownMenuItem className="mt-host-danger-item" onSelect={() => props.onPersonAction(person.id, person.name, "ban")}><Icon name="ban" /> {t("Ban participant")}</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               ) : null}
             </li>
           ))}
@@ -956,7 +998,8 @@ export function ChatWindow(props: ChatWindowProps) {
             rows={1}
             value={draft}
             maxLength={1000}
-            placeholder={t("Write a message...")}
+            disabled={chatOff}
+            placeholder={t(chatOff ? "The presenter has turned off chat" : "Write a message...")}
             aria-label={t("Chat message")}
             onChange={(event) => {
               const value = event.target.value;
@@ -977,9 +1020,9 @@ export function ChatWindow(props: ChatWindowProps) {
               }
             }}
           />
-          <button type="button" className="mt-attach-button" onClick={() => setGifOpen((value) => !value)} aria-label={t("GIF")} aria-expanded={gifOpen}><Icon name="gif" /></button>
-          {!activeDmPeerId ? <button type="button" className="mt-attach-button" onClick={() => setPollOpen((value) => !value)} aria-label={t("Create a poll")} title={t("Create a poll")} aria-expanded={pollOpen}><Icon name="poll" /></button> : null}
-          <button type="button" className="mt-attach-button" onClick={() => fileInputRef.current?.click()} aria-label={t("Share file")} title={t(activeDmPeerId ? "Send a file privately" : "Share file")}><Icon name="paperclip" /></button>
+          <button type="button" className="mt-attach-button" disabled={chatOff} onClick={() => setGifOpen((value) => !value)} aria-label={t("GIF")} aria-expanded={gifOpen}><Icon name="gif" /></button>
+          {!activeDmPeerId && !(!props.isPresenter && (chatOff || props.blocked("polls_cant_use") || props.blocked("polls_cant_create"))) ? <button type="button" className="mt-attach-button" onClick={() => setPollOpen((value) => !value)} aria-label={t("Create a poll")} title={t("Create a poll")} aria-expanded={pollOpen}><Icon name="poll" /></button> : null}
+          <button type="button" className="mt-attach-button" disabled={chatOff || (!props.isPresenter && props.blocked("files_cant_share"))} onClick={() => fileInputRef.current?.click()} aria-label={t("Share file")} title={t(activeDmPeerId ? "Send a file privately" : "Share file")}><Icon name="paperclip" /></button>
           <button
             type="button"
             onClick={() => setEmojiOpen((value) => !value)}

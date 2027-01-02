@@ -5,6 +5,7 @@ import { Icon } from "./icon";
 import { useLanguage } from "@/lib/language";
 
 interface LocalVideoProps {
+  presenter?: boolean;
   stream: MediaStream | null;
   label: string;
   avatarUrl?: string | null;
@@ -24,6 +25,7 @@ interface LocalVideoProps {
 }
 
 export function LocalVideo({
+  presenter = false,
   stream,
   label,
   avatarUrl = null,
@@ -143,7 +145,7 @@ export function LocalVideo({
           <Icon name="mic-off" />
         </span>
       ) : null}
-      <span className="mt-name">{label}{activeSpeaker ? <span className="mt-speaking-indicator" > · {t("Speaking")}</span> : null}</span>
+      <span className="mt-name">{presenter ? <span className="mt-crown" title={t("Presenter")}><Icon name="crown" /></span> : null}{label}{activeSpeaker ? <span className="mt-speaking-indicator" > · {t("Speaking")}</span> : null}</span>
     </div>
   );
 }
