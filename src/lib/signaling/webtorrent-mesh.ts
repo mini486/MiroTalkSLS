@@ -283,6 +283,8 @@ export class WebTorrentMesh {
   private readonly displayName: string;
   private profileAvatar: string | null;
   private localStream: MediaStream | null;
+  /** Stable stream id announced to peers; the tracks inside the slots change. */
+  private outgoingStream: MediaStream | null = null;
   private localAudioEnabled = false;
   private localVideoEnabled = false;
   private localScreenSharing = false;
@@ -456,15 +458,21 @@ export class WebTorrentMesh {
     }
   }
 
-  /** Swap outgoing tracks (screen share, device change) without renegotiating. */
+  /** Swap outgoing tracks (first camera/mic, screen share, device change) without renegotiating. */
   setLocalStream(stream: MediaStream | null): void {
     this.localStream = stream;
-    for (const peer of [...this.peers.values(), ...this.pendingOffers.values()]) {
-      for (const sender of peer.pc.getSenders()) {
-        const kind = sender.track?.kind;
-        const next = stream?.getTracks().find((track) => track.kind === kind);
-        if (next && next !== sender.track) void sender.replaceTrack(next).catch(() => undefined);
-      }
+    for (const peer of [...this.peers.values(), ...this.pendingOffers.values()]) this.attachLocalTracks(peer.pc);
+  }
+
+  /**
+   * Every connection carries one audio and one video slot, even before any device is on,
+   * so turning the camera or mic on later never needs a new connection.
+   */
+  private attachLocalTracks(pc: RTCPeerConnection): void {
+    for (const transceiver of pc.getTransceivers()) {
+      const kind = transceiver.receiver.track.kind;
+      const next = this.localStream?.getTracks().find((track) => track.kind === kind) ?? null;
+      if (transceiver.sender.track !== next) void transceiver.sender.replaceTrack(next).catch(() => undefined);
     }
   }
 
@@ -738,6 +746,11 @@ export class WebTorrentMesh {
         const offerIdBytes = randomBytes(20);
         const offerId = toBinary(offerIdBytes);
         const entry = this.createPeerEntry(`pending-${toHex(offerIdBytes)}`);
+        this.outgoingStream ??= new MediaStream();
+        for (const kind of ["audio", "video"] as const) {
+          entry.pc.addTransceiver(kind, { direction: "sendrecv", streams: [this.outgoingStream] });
+        }
+        this.attachLocalTracks(entry.pc);
         entry.announcedOfferId = toHex(offerIdBytes);
         this.pendingOffers.set(entry.announcedOfferId, entry);
         const pendingTimer = setTimeout(() => {
@@ -839,6 +852,13 @@ export class WebTorrentMesh {
       this.peers.set(remoteId, entry);
       try {
         await entry.pc.setRemoteDescription(data["offer"] as RTCSessionDescriptionInit);
+        // Answer with sendrecv on both slots so tracks can be added to them at any time.
+        this.outgoingStream ??= new MediaStream();
+        for (const transceiver of entry.pc.getTransceivers()) {
+          transceiver.direction = "sendrecv";
+          transceiver.sender.setStreams?.(this.outgoingStream);
+        }
+        this.attachLocalTracks(entry.pc);
         const answer = await entry.pc.createAnswer();
         await entry.pc.setLocalDescription(answer);
         await waitForIceGathering(entry.pc);
@@ -886,7 +906,6 @@ export class WebTorrentMesh {
       incomingFiles: new Map(),
       qualityTimer: setInterval(() => this.publishPeer(entry), 3_000),
     };
-    this.localStream?.getTracks().forEach((track) => pc.addTrack(track, this.localStream as MediaStream));
     pc.ontrack = (event) => {
       const stream = event.streams[0];
       if (stream) {

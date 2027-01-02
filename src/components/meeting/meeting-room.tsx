@@ -100,13 +100,6 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
 
   const streamRef = useRef(media.stream);
   streamRef.current = media.stream;
-  // Peers are only reconnected when the set of track kinds changes; otherwise tracks are swapped.
-  const mediaShape =
-    media.stream
-      ?.getTracks()
-      .map((track) => track.kind)
-      .sort()
-      .join() ?? "";
   const chatVisible = panelOpen && view === "chat";
 
   useEffect(() => {
@@ -242,7 +235,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
       mesh.disconnect();
       if (meshRef.current === mesh) meshRef.current = null;
     };
-  }, [displayName, mediaShape, roomCode, settings, stage]);
+  }, [displayName, roomCode, settings, stage]);
 
   const leaveRoom = () => {
     meshRef.current?.disconnect();
