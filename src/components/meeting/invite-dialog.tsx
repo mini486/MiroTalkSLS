@@ -44,7 +44,7 @@ export function InviteDialog({ open, onOpenChange, copied, onCopy }: InviteDialo
             <Icon name={copied ? "check" : "link"} /> {t(copied ? "Copied" : "Copy URL")}
           </button>
           <a href={mail}>{t("Invite by email")}</a>
-          <button type="button" onClick={() => onOpenChange(false)}>{t("Close")}</button>
+          <button type="button" className="is-close" onClick={() => onOpenChange(false)}>{t("Close")}</button>
         </div>
       </DialogContent>
     </Dialog>
