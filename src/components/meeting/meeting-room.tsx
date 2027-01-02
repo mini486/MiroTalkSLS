@@ -16,6 +16,7 @@ import { currentDeviceId, deviceLabels, deviceList } from "./device-select";
 import { ConnectionBanner, readRejoin, REJOIN_KEY } from "./connection-banner";
 import { Icon } from "./icon";
 import { InviteDialog } from "./invite-dialog";
+import { LoadingScreen } from "./loading-screen";
 import { PreCall } from "./pre-call";
 import { SettingsDialog, type SettingsTab } from "./settings-dialog";
 import { VideoGrid } from "./video-grid";
@@ -82,6 +83,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   );
   const [settings, setSettings] = useState<AppSettings>(() => createDefaultSettings());
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [serverReady, setServerReady] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("signaling");
   const [view, setView] = useState<ChatView>("chat");
   const [panelOpen, setPanelOpen] = useState(false);
@@ -449,6 +451,15 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
     setSettings(next);
     setSettingsOpen(false);
   };
+
+  if (stage === "precall" && !serverReady) {
+    return (
+      <LoadingScreen
+        endpoint={settings.signaling.endpoints.webtorrent[0]}
+        onReady={() => setServerReady(true)}
+      />
+    );
+  }
 
   if (stage === "precall") {
     return (
