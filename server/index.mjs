@@ -5,6 +5,9 @@ const PORT = Number(process.env.PORT || 10000);
 const API_KEY = process.env.GEMINI_API_KEY;
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "https://mirotalksls.onrender.com";
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+const TURN_KEY_ID = process.env.TURN_KEY_ID;
+const TURN_KEY_API_TOKEN = process.env.TURN_KEY_API_TOKEN;
+const turnBuckets = new Map();
 const buckets = new Map();
 
 function send(res, status, body, origin = ALLOWED_ORIGIN) {
@@ -36,7 +39,7 @@ const server = createServer(async (req, res) => {
     if (origin !== ALLOWED_ORIGIN) return send(res, 403, { error: "Origin not allowed." });
     res.writeHead(204, {
       "Access-Control-Allow-Origin": origin,
-      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type",
       "Access-Control-Max-Age": "600",
       "Vary": "Origin",
@@ -44,6 +47,34 @@ const server = createServer(async (req, res) => {
     return res.end();
   }
   if (req.url === "/healthz" && req.method === "GET") return send(res, 200, { ok: true });
+  if (req.url === "/api/turn-credentials" && req.method === "GET") {
+    if (origin !== ALLOWED_ORIGIN) return send(res, 403, { error: "Origin not allowed." });
+    if (!TURN_KEY_ID || !TURN_KEY_API_TOKEN) return send(res, 503, { error: "TURN is not configured on the server yet." });
+    const forwarded = req.headers["x-forwarded-for"];
+    const ip = (typeof forwarded === "string" ? forwarded.split(",")[0].trim() : req.socket.remoteAddress) || "unknown";
+    const now = Date.now();
+    const bucket = turnBuckets.get(ip) || { start: now, count: 0 };
+    if (now - bucket.start > 60_000) { bucket.start = now; bucket.count = 0; }
+    bucket.count += 1;
+    turnBuckets.set(ip, bucket);
+    if (bucket.count > 6) return send(res, 429, { error: "Too many TURN credential requests. Please wait a minute." });
+    try {
+      const response = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(TURN_KEY_ID)}/credentials/generate-ice-servers`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${TURN_KEY_API_TOKEN}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ ttl: 7200 }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      const data = await response.json();
+      if (!response.ok || !Array.isArray(data?.iceServers)) {
+        console.error("Cloudflare TURN credential request failed:", response.status);
+        return send(res, 502, { error: "Could not generate TURN credentials." });
+      }
+      return send(res, 200, { iceServers: data.iceServers });
+    } catch {
+      return send(res, 502, { error: "Could not reach the TURN service." });
+    }
+  }
   if (req.url !== "/api/gemini" || req.method !== "POST") return send(res, 404, { error: "Not found." });
   if (origin !== ALLOWED_ORIGIN) return send(res, 403, { error: "Origin not allowed." });
   if (!API_KEY) return send(res, 503, { error: "Gemini is not configured on the server yet." });
