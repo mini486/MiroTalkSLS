@@ -41,9 +41,11 @@ async function siteReachable(): Promise<boolean> {
 export function ConnectionBanner({
   meshRef,
   onBeforeReload,
+  peerDisconnected = false,
 }: {
   meshRef: RefObject<WebTorrentMesh | null>;
   onBeforeReload: () => void;
+  peerDisconnected?: boolean;
 }) {
   const { t } = useLanguage();
   const [state, setState] = useState<"ok" | "lost" | "back">("ok");
@@ -108,9 +110,11 @@ export function ConnectionBanner({
   }, [meshRef]);
 
   const back = state === "back";
+  const peerLost = state === "ok" && peerDisconnected;
+  const visible = state !== "ok" || peerDisconnected;
   return (
     <div
-      className={`mt-disconnect${state === "ok" ? "" : " is-visible"}${back ? " is-back" : ""}`}
+      className={`mt-disconnect${visible ? " is-visible" : ""}${back ? " is-back" : ""}`}
       role="status"
       aria-live="assertive"
       aria-atomic="true"
@@ -123,7 +127,11 @@ export function ConnectionBanner({
           <div className="mt-disconnect-text">
             <strong>{t(back ? "Back online" : "Connection lost")}</strong>
             <span>
-              {back ? t("Connection restored successfully") : `${t("Reconnecting to signaling server…")}\n${t("The page will reload once the connection is back.")}`}
+              {back
+                ? t("Connection restored successfully")
+                : peerLost
+                  ? t("Reconnecting to participant…")
+                  : `${t("Reconnecting to signaling server…")}\n${t("The page will reload once the connection is back.")}`}
             </span>
           </div>
           {back ? null : <span className="mt-disconnect-spinner"><Icon name="loader" /></span>}
