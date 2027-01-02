@@ -1,15 +1,13 @@
 import { createServer } from "node:http";
 import { attachSignalRelay } from "./signal-relay.mjs";
-import { getTurnUsage } from "./turn-usage.mjs";
 
 const PORT = Number(process.env.PORT || 10000);
 const API_KEY = process.env.GEMINI_API_KEY;
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "https://mirotalksls.onrender.com";
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
-const TURN_KEY_ID = process.env.TURN_KEY_ID;
-const TURN_KEY_API_TOKEN = process.env.TURN_KEY_API_TOKEN;
-const CLOUDFLARE_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID;
-const CLOUDFLARE_ANALYTICS_API_TOKEN = process.env.CLOUDFLARE_ANALYTICS_API_TOKEN;
+const EXPRESSTURN_URLS = (process.env.EXPRESSTURN_URLS || "").split(",").map((url) => url.trim()).filter(Boolean);
+const EXPRESSTURN_USERNAME = process.env.EXPRESSTURN_USERNAME;
+const EXPRESSTURN_CREDENTIAL = process.env.EXPRESSTURN_CREDENTIAL;
 const turnBuckets = new Map();
 const buckets = new Map();
 
@@ -50,22 +48,11 @@ const server = createServer(async (req, res) => {
     return res.end();
   }
   if (req.url === "/healthz" && req.method === "GET") return send(res, 200, { ok: true });
-  if (req.url === "/api/turn-usage" && req.method === "GET") {
-    if (origin !== ALLOWED_ORIGIN) return send(res, 403, { error: "Origin not allowed." });
-    try {
-      const usage = await getTurnUsage({
-        accountId: CLOUDFLARE_ACCOUNT_ID,
-        apiToken: CLOUDFLARE_ANALYTICS_API_TOKEN,
-      });
-      return send(res, 200, usage);
-    } catch (error) {
-      console.error("Cloudflare TURN usage check failed:", error instanceof Error ? error.message : "unknown error");
-      return send(res, 503, { error: "TURN usage cannot be verified right now." });
-    }
-  }
   if (req.url === "/api/turn-credentials" && req.method === "GET") {
     if (origin !== ALLOWED_ORIGIN) return send(res, 403, { error: "Origin not allowed." });
-    if (!TURN_KEY_ID || !TURN_KEY_API_TOKEN) return send(res, 503, { error: "TURN is not configured on the server yet." });
+    if (EXPRESSTURN_URLS.length === 0 || !EXPRESSTURN_USERNAME || !EXPRESSTURN_CREDENTIAL) {
+      return send(res, 503, { error: "ExpressTURN is not configured on the server yet." });
+    }
     const forwarded = req.headers["x-forwarded-for"];
     const ip = (typeof forwarded === "string" ? forwarded.split(",")[0].trim() : req.socket.remoteAddress) || "unknown";
     const now = Date.now();
@@ -74,35 +61,13 @@ const server = createServer(async (req, res) => {
     bucket.count += 1;
     turnBuckets.set(ip, bucket);
     if (bucket.count > 6) return send(res, 429, { error: "Too many TURN credential requests. Please wait a minute." });
-    let usage;
-    try {
-      usage = await getTurnUsage({
-        accountId: CLOUDFLARE_ACCOUNT_ID,
-        apiToken: CLOUDFLARE_ANALYTICS_API_TOKEN,
-      });
-    } catch (error) {
-      console.error("TURN credential issuance blocked because usage could not be verified:", error instanceof Error ? error.message : "unknown error");
-      return send(res, 503, { error: "TURN is temporarily paused because monthly usage cannot be verified." });
-    }
-    if (usage.blocked) {
-      return send(res, 429, { error: "The monthly 800 GB TURN safety limit has been reached. TURN credentials are paused until next month.", usage });
-    }
-    try {
-      const response = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(TURN_KEY_ID)}/credentials/generate-ice-servers`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${TURN_KEY_API_TOKEN}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ ttl: 1800 }),
-        signal: AbortSignal.timeout(10_000),
-      });
-      const data = await response.json();
-      if (!response.ok || !Array.isArray(data?.iceServers)) {
-        console.error("Cloudflare TURN credential request failed:", response.status);
-        return send(res, 502, { error: "Could not generate TURN credentials." });
-      }
-      return send(res, 200, { iceServers: data.iceServers });
-    } catch {
-      return send(res, 502, { error: "Could not reach the TURN service." });
-    }
+    return send(res, 200, {
+      iceServers: [{
+        urls: EXPRESSTURN_URLS,
+        username: EXPRESSTURN_USERNAME,
+        credential: EXPRESSTURN_CREDENTIAL,
+      }],
+    });
   }
   if (req.url !== "/api/gemini" || req.method !== "POST") return send(res, 404, { error: "Not found." });
   if (origin !== ALLOWED_ORIGIN) return send(res, 403, { error: "Origin not allowed." });
