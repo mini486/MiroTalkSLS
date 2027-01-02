@@ -249,6 +249,7 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
       localStream: streamRef.current,
       rtcConfig: settings.webrtc,
       lowBandwidthEnabled: media.lowBandwidthEnabled,
+      stabilityModeEnabled: settings.connection.stabilityMode,
       uuid: peerUuid(),
       callbacks: {
         onStatus: setSignalingStatus,
