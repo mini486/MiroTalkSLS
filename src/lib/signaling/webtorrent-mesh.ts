@@ -654,6 +654,11 @@ export class WebTorrentMesh {
     }
   }
 
+  /** True while at least one signaling connection is open. */
+  hasOpenSignaling(): boolean {
+    return [...this.sockets.values()].some((socket) => socket.readyState === WebSocket.OPEN);
+  }
+
   disconnect(): void {
     if (this.stopped) return;
     this.stopped = true;

@@ -13,6 +13,7 @@ import { WebTorrentMesh, type MeshFileMessage, type MeshPeer, type MeshReaction,
 import { cn } from "@/lib/utils";
 import { ChatWindow, readWidth, type ChatMessage, type ChatPoll, type ChatView } from "./chat-window";
 import { currentDeviceId, deviceLabels, deviceList } from "./device-select";
+import { ConnectionBanner, readRejoin, REJOIN_KEY } from "./connection-banner";
 import { Icon } from "./icon";
 import { InviteDialog } from "./invite-dialog";
 import { PreCall } from "./pre-call";
@@ -68,9 +69,11 @@ function DeviceMenu({
 export function MeetingRoom({ roomId }: { roomId: string }) {
   const navigate = useNavigate();
   const { t } = useLanguage();
-  const media = useLocalMedia();
   const roomCode = normalizeRoomCode(roomId);
-  const [stage, setStage] = useState<"precall" | "meeting">("precall");
+  // Set just before the reload that follows a lost connection, so we come back into the meeting.
+  const [rejoin] = useState(() => readRejoin(roomCode));
+  const media = useLocalMedia(rejoin ?? undefined);
+  const [stage, setStage] = useState<"precall" | "meeting">(rejoin ? "meeting" : "precall");
   const [displayName, setDisplayName] = useState(
     () => globalThis.localStorage?.getItem("peer_name") ?? "",
   );
@@ -128,6 +131,14 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   useEffect(() => {
     globalThis.localStorage?.setItem("mt_dock_width", String(dockWidth));
   }, [dockWidth]);
+
+  const rejoined = useRef(false);
+  useEffect(() => {
+    if (rejoined.current) return;
+    rejoined.current = true;
+    globalThis.sessionStorage?.removeItem(REJOIN_KEY);
+    if (rejoin?.media) void media.startPreview();
+  }, [rejoin, media.startPreview]);
 
   const openSettings = (tab: SettingsTab) => {
     setSettingsTab(tab);
@@ -478,6 +489,21 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
       className={cn("mt-room", panelOpen && docked && "has-dock")}
       style={{ "--dock-w": `${dockWidth}px` } as React.CSSProperties}
     >
+      <ConnectionBanner
+        meshRef={meshRef}
+        onBeforeReload={() => {
+          globalThis.sessionStorage?.setItem(
+            REJOIN_KEY,
+            JSON.stringify({
+              room: roomCode,
+              media: Boolean(media.stream),
+              audio: media.audioEnabled,
+              video: media.videoEnabled,
+            }),
+          );
+        }}
+      />
+
       <button
         type="button"
         className="mt-status"

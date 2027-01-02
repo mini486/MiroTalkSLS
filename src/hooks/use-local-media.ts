@@ -22,10 +22,10 @@ function mediaErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "The media device could not be started.";
 }
 
-export function useLocalMedia() {
+export function useLocalMedia(initial?: { audio: boolean; video: boolean }) {
   const [stream, setStream] = useState<MediaStream | null>(null);
-  const [audioEnabled, setAudioEnabled] = useState(true);
-  const [videoEnabled, setVideoEnabled] = useState(true);
+  const [audioEnabled, setAudioEnabled] = useState(initial?.audio ?? true);
+  const [videoEnabled, setVideoEnabled] = useState(initial?.video ?? true);
   const [noiseSuppressionEnabled, setNoiseSuppressionEnabled] = useState(true);
   const [echoCancellationEnabled, setEchoCancellationEnabled] = useState(true);
   const [autoGainControlEnabled, setAutoGainControlEnabled] = useState(true);

@@ -1,4 +1,5 @@
 import {
+  CircleCheck, LoaderCircle, Unplug,
   AppWindow, ArrowLeft, ArrowLeftRight, AudioLines, ChartColumn, Check, ChevronDown, ChevronUp, Circle, Copy, Download,
   EllipsisVertical, Eraser, Expand, FileDown, FileText, Gauge, Globe, Grid3x3, Hand, Image, ImagePlay, Link, LogIn, LogOut,
   Maximize2, MessageSquare, MessagesSquare, Mic, MicOff, Minus, Monitor, MonitorUp, PaintBucket, Paperclip, Pencil,
@@ -23,7 +24,7 @@ const ICONS = {
   globe: Globe, grid: Grid3x3, hand: Hand, image: Image, gif: ImagePlay, link: Link, login: LogIn, logout: LogOut,
   maximize: Maximize2, restore: AppWindow, message: MessageSquare, chat: MessagesSquare, mic: Mic, "mic-off": MicOff,
   line: Minus, monitor: Monitor, screen: MonitorUp, fill: PaintBucket, paperclip: Paperclip, pencil: Pencil,
-  "leave-call": PhoneOff, pin: Pin, plus: Plus, signal: RadioTower, refresh: RefreshCw, reply: Reply, reset: RotateCcw,
+  "leave-call": PhoneOff, pin: Pin, plus: Plus, signal: RadioTower, refresh: RefreshCw, unplug: Unplug, "circle-check": CircleCheck, loader: LoaderCircle, reply: Reply, reset: RotateCcw,
   save: Save, search: Search, send: Send, settings: Settings, sliders: SlidersHorizontal, mobile: Smartphone,
   smile: Smile, square: Square, whiteboard: SquarePen, trash: Trash2, warning: TriangleAlert, text: Type, undo: Undo2,
   "user-lock": UserLock, "user-plus": UserPlus, users: Users, video: Video, "video-off": VideoOff, wifi: Wifi, close: X,
