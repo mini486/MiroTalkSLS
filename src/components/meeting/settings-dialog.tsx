@@ -407,7 +407,7 @@ export function SettingsDialog({
   );
 }
 
-function TurnUsageMeter({ t }: { t: (text: string) => string }) {
+function TurnUsageMeter({ t }: { t: (text: string, values?: Record<string, string | number>) => string }) {
   const [usage, setUsage] = useState<{ usedBytes: number; limitBytes: number; percent: number; blocked: boolean; month: string; updatedAt: string } | null>(null);
   const [error, setError] = useState(false);
 
@@ -450,7 +450,7 @@ function TurnUsageMeter({ t }: { t: (text: string) => string }) {
             <div className={usage.blocked ? "h-full rounded-full bg-destructive" : "h-full rounded-full bg-primary"} style={{ width: `${Math.min(100, usage.percent)}%` }} />
           </div>
           <p className={usage.blocked ? "text-xs font-medium text-destructive" : "text-xs text-muted-foreground"}>
-            {usage.blocked ? t("800 GB safety limit reached. New TURN credentials are paused.") : t("{percent}% of the 800 GB safety limit used.", { percent: Math.round(usage.percent * 10) / 10 })}
+            {usage.blocked ? t("800 GB safety limit reached. New TURN credentials are paused.") : `${Math.round(usage.percent * 10) / 10}% ${t("of the 800 GB safety limit used.")}`}
           </p>
           <p className="text-xs leading-5 text-muted-foreground">{t("Usage data can be delayed by about 30 seconds. This meter includes account-wide TURN egress, but not any separate SFU usage that shares Cloudflare's Realtime free allowance.")}</p>
         </>
