@@ -169,6 +169,7 @@ interface PeerEntry {
   isTyping: boolean;
   typingTimer: ReturnType<typeof setTimeout> | null;
   appliedVideoBitrate?: number;
+  lastQuality?: MeshPeer["quality"];
   announcedOfferId?: string;
   answeredRemoteOffer?: boolean;
   chatWindowStartedAt: number;
@@ -337,6 +338,7 @@ export class WebTorrentMesh {
   private whiteboardStrokes: MeshWhiteboardStroke[] = [];
   private readonly rtcConfig: WebRtcConfig;
   private readonly callbacks: WebTorrentMeshCallbacks;
+  private lowBandwidthEnabled = false;
   private readonly peerId = randomBytes(20);
   private infoHash = "";
   private readonly sockets = new Map<string, WebSocket>();
@@ -360,6 +362,7 @@ export class WebTorrentMesh {
     profileAvatar?: string | null;
     localStream: MediaStream | null;
     rtcConfig: WebRtcConfig;
+    lowBandwidthEnabled?: boolean;
     callbacks: WebTorrentMeshCallbacks;
     uuid?: string;
   }) {
@@ -371,6 +374,7 @@ export class WebTorrentMesh {
     this.localAudioEnabled = options.localStream?.getAudioTracks().some((track) => track.enabled) ?? false;
     this.localVideoEnabled = options.localStream?.getVideoTracks().some((track) => track.enabled) ?? false;
     this.rtcConfig = options.rtcConfig;
+    this.lowBandwidthEnabled = options.lowBandwidthEnabled ?? false;
     this.callbacks = options.callbacks;
   }
 
@@ -508,6 +512,12 @@ export class WebTorrentMesh {
     for (const peer of this.peers.values()) {
       if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(message);
     }
+  }
+
+  /** Prefer a lower video bitrate when the user prioritizes connection stability. */
+  setLowBandwidth(enabled: boolean): void {
+    this.lowBandwidthEnabled = enabled;
+    for (const peer of this.peers.values()) this.adaptVideoBitrate(peer, peer.lastQuality ?? "unknown");
   }
 
   /** Swap outgoing tracks (first camera/mic, screen share, device change) without renegotiating. */
@@ -1280,8 +1290,10 @@ export class WebTorrentMesh {
   }
 
   private adaptVideoBitrate(entry: PeerEntry, quality: MeshPeer["quality"]): void {
-    const targetBitrate = quality === "poor" ? 350_000 : quality === "fair" ? 800_000 : quality === "good" ? 1_500_000 : null;
-    if (!targetBitrate || entry.appliedVideoBitrate === targetBitrate) return;
+    entry.lastQuality = quality;
+    const adaptiveBitrate = quality === "poor" ? 350_000 : quality === "fair" ? 800_000 : quality === "good" ? 1_500_000 : 900_000;
+    const targetBitrate = this.lowBandwidthEnabled ? Math.min(adaptiveBitrate, 220_000) : adaptiveBitrate;
+    if (entry.appliedVideoBitrate === targetBitrate) return;
     const sender = entry.pc.getSenders().find((item) => item.track?.kind === "video");
     if (!sender) return;
     const parameters = sender.getParameters();
