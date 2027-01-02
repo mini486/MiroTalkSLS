@@ -227,7 +227,7 @@ async function roomInfoHash(roomCode: string): Promise<string> {
   return toBinary(new Uint8Array(digest));
 }
 
-function waitForIceGathering(pc: RTCPeerConnection): Promise<void> {
+function waitForIceGathering(pc: RTCPeerConnection, timeoutMs = ICE_GATHERING_TIMEOUT): Promise<void> {
   if (pc.iceGatheringState === "complete") return Promise.resolve();
   return new Promise((resolve) => {
     let finished = false;
