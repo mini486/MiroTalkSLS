@@ -119,7 +119,7 @@ export function ConnectionBanner({
       aria-live="assertive"
       aria-atomic="true"
     >
-      {state === "ok" ? null : (
+      {!visible ? null : (
         <div className="mt-disconnect-inner">
           <span className="mt-disconnect-icon">
             <Icon name={back ? "circle-check" : "unplug"} />
