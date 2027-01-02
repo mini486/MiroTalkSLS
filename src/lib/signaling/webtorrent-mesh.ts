@@ -169,6 +169,7 @@ interface PeerEntry {
   isTyping: boolean;
   typingTimer: ReturnType<typeof setTimeout> | null;
   appliedVideoBitrate?: number;
+  lastQuality?: MeshPeer["quality"];
   announcedOfferId?: string;
   answeredRemoteOffer?: boolean;
   chatWindowStartedAt: number;
@@ -176,6 +177,7 @@ interface PeerEntry {
   seenMessageIds: Set<string>;
   incomingFiles: Map<string, { name: string; type: string; size: number; totalChunks: number; chunks: Map<number, Uint8Array>; received: number; startedAt: number; direct: boolean }>;
   qualityTimer: ReturnType<typeof setInterval>;
+  lastRelayBytes: number;
 }
 
 const TRACKER_ANNOUNCE_INTERVAL = 30_000;
@@ -193,6 +195,7 @@ const MAX_SHARED_FILE_SIZE = 2 * 1024 * 1024;
 const FILE_CHUNK_BYTES = 48 * 1024;
 const MAX_INCOMING_FILES_PER_PEER = 2;
 const ICE_GATHERING_TIMEOUT = 12_000;
+const STABILITY_ICE_GATHERING_TIMEOUT = 18_000;
 /** Some networks never report "complete", so send what we have after a short wait. */
 const ICE_CANDIDATE_WAIT = 2_500;
 const ICE_PUBLIC_CANDIDATE_WAIT = 300;
@@ -225,7 +228,7 @@ async function roomInfoHash(roomCode: string): Promise<string> {
   return toBinary(new Uint8Array(digest));
 }
 
-function waitForIceGathering(pc: RTCPeerConnection): Promise<void> {
+function waitForIceGathering(pc: RTCPeerConnection, timeoutMs = ICE_GATHERING_TIMEOUT): Promise<void> {
   if (pc.iceGatheringState === "complete") return Promise.resolve();
   return new Promise((resolve) => {
     let finished = false;
@@ -251,7 +254,7 @@ function waitForIceGathering(pc: RTCPeerConnection): Promise<void> {
     const soft = setTimeout(() => {
       if (pc.localDescription?.sdp.includes("a=candidate:")) finish();
     }, ICE_CANDIDATE_WAIT);
-    const timeout = setTimeout(finish, ICE_GATHERING_TIMEOUT);
+    const timeout = setTimeout(finish, timeoutMs);
     pc.addEventListener("icegatheringstatechange", onChange);
     pc.addEventListener("icecandidate", onCandidate);
   });
@@ -337,6 +340,8 @@ export class WebTorrentMesh {
   private whiteboardStrokes: MeshWhiteboardStroke[] = [];
   private readonly rtcConfig: WebRtcConfig;
   private readonly callbacks: WebTorrentMeshCallbacks;
+  private lowBandwidthEnabled = false;
+  private stabilityModeEnabled = false;
   private readonly peerId = randomBytes(20);
   private infoHash = "";
   private readonly sockets = new Map<string, WebSocket>();
@@ -360,6 +365,8 @@ export class WebTorrentMesh {
     profileAvatar?: string | null;
     localStream: MediaStream | null;
     rtcConfig: WebRtcConfig;
+    lowBandwidthEnabled?: boolean;
+    stabilityModeEnabled?: boolean;
     callbacks: WebTorrentMeshCallbacks;
     uuid?: string;
   }) {
@@ -371,12 +378,36 @@ export class WebTorrentMesh {
     this.localAudioEnabled = options.localStream?.getAudioTracks().some((track) => track.enabled) ?? false;
     this.localVideoEnabled = options.localStream?.getVideoTracks().some((track) => track.enabled) ?? false;
     this.rtcConfig = options.rtcConfig;
+    this.lowBandwidthEnabled = options.lowBandwidthEnabled ?? false;
+    this.stabilityModeEnabled = options.stabilityModeEnabled ?? false;
     this.callbacks = options.callbacks;
   }
 
   async connect(endpoints: readonly string[]): Promise<void> {
     if (this.stopped) throw new Error("This meeting session has already stopped.");
     if (endpoints.length === 0) throw new Error("Add at least one WebTorrent tracker URL.");
+    if (this.stabilityModeEnabled) {
+      try {
+        const response = await fetch("https://mirotalksls-gemini-api.onrender.com/api/turn-credentials", {
+          method: "GET",
+          cache: "no-store",
+        });
+        if (!response.ok) throw new Error(`TURN credentials unavailable (${response.status}).`);
+        const data: unknown = await response.json();
+        if (typeof data !== "object" || data === null || !Array.isArray((data as { iceServers?: unknown }).iceServers)) {
+          throw new Error("The TURN server returned invalid ICE settings.");
+        }
+        const turnServers = (data as { iceServers: RTCIceServer[] }).iceServers;
+        if (turnServers.length === 0 || !turnServers.some((server) => {
+          const urls = Array.isArray(server.urls) ? server.urls : [server.urls];
+          return urls.some((url) => url.startsWith("turn:") || url.startsWith("turns:"));
+        })) throw new Error("No TURN relay was returned.");
+        this.rtcConfig.iceServers = [...this.rtcConfig.iceServers, ...turnServers];
+        this.callbacks.onStatus("Connection priority mode: ExpressTURN relay is ready.");
+      } catch (error) {
+        this.callbacks.onStatus(error instanceof Error ? `ExpressTURN unavailable; trying direct P2P: ${error.message}` : "ExpressTURN unavailable; trying direct P2P.");
+      }
+    }
     this.infoHash = await roomInfoHash(this.roomCode);
     const uniqueEndpoints = [...new Set(endpoints)];
     this.callbacks.onStatus("Connecting to public WebTorrent trackers…");
@@ -508,6 +539,12 @@ export class WebTorrentMesh {
     for (const peer of this.peers.values()) {
       if (peer.channel?.readyState === "open" && peer.channel.bufferedAmount <= MAX_DATA_CHANNEL_BUFFERED_AMOUNT) peer.channel.send(message);
     }
+  }
+
+  /** Prefer a lower video bitrate when the user prioritizes connection stability. */
+  setLowBandwidth(enabled: boolean): void {
+    this.lowBandwidthEnabled = enabled;
+    for (const peer of this.peers.values()) this.adaptVideoBitrate(peer, peer.lastQuality ?? "unknown");
   }
 
   /** Swap outgoing tracks (first camera/mic, screen share, device change) without renegotiating. */
@@ -875,7 +912,7 @@ export class WebTorrentMesh {
           this.bindDataChannel(entry, entry.channel);
           const offer = await entry.pc.createOffer();
           await entry.pc.setLocalDescription(offer);
-          await waitForIceGathering(entry.pc);
+          await waitForIceGathering(entry.pc, this.stabilityModeEnabled ? STABILITY_ICE_GATHERING_TIMEOUT : ICE_GATHERING_TIMEOUT);
           if (!entry.pc.localDescription) throw new Error("The browser did not create a local description.");
           offers.push({ offer: entry.pc.localDescription.toJSON(), offer_id: offerId });
         } catch (error) {
@@ -996,6 +1033,7 @@ export class WebTorrentMesh {
     const pc = new RTCPeerConnection({
       iceServers: this.rtcConfig.iceServers,
       iceTransportPolicy: this.rtcConfig.iceTransportPolicy,
+      iceCandidatePoolSize: this.stabilityModeEnabled ? 4 : 0,
     });
     const entry: PeerEntry = {
       id,
@@ -1014,6 +1052,7 @@ export class WebTorrentMesh {
       chatMessagesInWindow: 0,
       seenMessageIds: new Set<string>(),
       incomingFiles: new Map(),
+      lastRelayBytes: 0,
       qualityTimer: setInterval(() => this.publishPeer(entry), 3_000),
     };
     pc.ontrack = (event) => {
@@ -1280,8 +1319,10 @@ export class WebTorrentMesh {
   }
 
   private adaptVideoBitrate(entry: PeerEntry, quality: MeshPeer["quality"]): void {
-    const targetBitrate = quality === "poor" ? 350_000 : quality === "fair" ? 800_000 : quality === "good" ? 1_500_000 : null;
-    if (!targetBitrate || entry.appliedVideoBitrate === targetBitrate) return;
+    entry.lastQuality = quality;
+    const adaptiveBitrate = quality === "poor" ? 350_000 : quality === "fair" ? 800_000 : quality === "good" ? 1_500_000 : 900_000;
+    const targetBitrate = Math.min(adaptiveBitrate, this.stabilityModeEnabled ? 160_000 : this.lowBandwidthEnabled ? 220_000 : adaptiveBitrate);
+    if (entry.appliedVideoBitrate === targetBitrate) return;
     const sender = entry.pc.getSenders().find((item) => item.track?.kind === "video");
     if (!sender) return;
     const parameters = sender.getParameters();
@@ -1315,15 +1356,33 @@ export class WebTorrentMesh {
       let rttMs: number | undefined;
       let received = 0;
       let lost = 0;
+      let relayPair = false;
+      let relayBytes = 0;
+      const candidateTypes = new Map<string, string>();
+      stats.forEach((raw) => {
+        const report = raw as RTCStats & Record<string, unknown>;
+        if (report.type === "local-candidate" || report.type === "remote-candidate") {
+          const id = report["id"];
+          const candidateType = report["candidateType"];
+          if (typeof id === "string" && typeof candidateType === "string") candidateTypes.set(id, candidateType);
+        }
+      });
       stats.forEach((raw) => {
         const report = raw as RTCStats & Record<string, unknown>;
         if (
           report.type === "candidate-pair" &&
           report["state"] === "succeeded" &&
-          report["nominated"] === true &&
+          (report["nominated"] === true || report["selected"] === true) &&
           typeof report["currentRoundTripTime"] === "number"
         ) {
           rttMs = Math.round(report["currentRoundTripTime"] * 1000);
+          const localId = report["localCandidateId"];
+          const remoteId = report["remoteCandidateId"];
+          relayPair = candidateTypes.get(String(localId)) === "relay" || candidateTypes.get(String(remoteId)) === "relay";
+        }
+        if (report.type === "inbound-rtp" || report.type === "outbound-rtp") {
+          const bytes = report["bytesReceived"] ?? report["bytesSent"];
+          if (typeof bytes === "number") relayBytes += bytes;
         }
         if (
           report.type === "inbound-rtp" &&
@@ -1333,6 +1392,19 @@ export class WebTorrentMesh {
           if (typeof report["packetsLost"] === "number") lost += Math.max(0, report["packetsLost"]);
         }
       });
+      if (relayPair && relayBytes >= entry.lastRelayBytes) {
+        const delta = relayBytes - entry.lastRelayBytes;
+        if (delta > 0) {
+          const month = new Date().toISOString().slice(0, 7);
+          const key = "mt_turn_estimate_" + month;
+          try {
+            const previous = Number(globalThis.localStorage?.getItem(key) || 0);
+            globalThis.localStorage?.setItem(key, String(previous + delta));
+            globalThis.dispatchEvent(new Event("mt-turn-usage-update"));
+          } catch { /* Usage estimate is optional and local to this browser. */ }
+        }
+      }
+      entry.lastRelayBytes = relayBytes;
       const lossPercent = received + lost > 0 ? (lost / (received + lost)) * 100 : 0;
       const quality: MeshPeer["quality"] = rttMs === undefined
         ? "unknown"
