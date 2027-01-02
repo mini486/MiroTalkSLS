@@ -295,10 +295,10 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   peerCountRef.current = peers.length;
   const inRoom = stage !== "precall";
   useEffect(() => {
-    if (!inRoom) return;
+    if (!inRoom || rejoin) return; // 再接続での再読み込み後は開かない
     const timer = window.setTimeout(() => { if (peerCountRef.current === 0) setInviteOpen(true); }, 5000);
     return () => window.clearTimeout(timer);
-  }, [inRoom]);
+  }, [inRoom, rejoin]);
 
   const copyInvite = async () => {
     try {
