@@ -6,6 +6,7 @@ import type { WebRtcConfig } from "./webrtc/config";
 export interface AppSettings {
   signaling: SignalingSettings;
   webrtc: WebRtcConfig;
+  connection: { stabilityMode: boolean };
 }
 
 export function createDefaultSettings(): AppSettings {
@@ -18,6 +19,7 @@ export function createDefaultSettings(): AppSettings {
         mqtt: [...defaultSignalingSettings.endpoints.mqtt],
       },
     },
+    connection: { stabilityMode: false },
     webrtc: {
       iceServers: defaultWebRtcConfig.iceServers.map((server) => ({
         ...server,

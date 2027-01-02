@@ -186,6 +186,10 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
   const chatVisible = panelOpen && view === "chat";
 
   useEffect(() => {
+    meshRef.current?.setLowBandwidth(media.lowBandwidthEnabled);
+  }, [media.lowBandwidthEnabled]);
+
+  useEffect(() => {
     meshRef.current?.setLocalStream(media.stream);
     meshRef.current?.setMediaStatus(
       Boolean(media.stream) && media.audioEnabled,
@@ -244,6 +248,8 @@ export function MeetingRoom({ roomId }: { roomId: string }) {
       profileAvatar,
       localStream: streamRef.current,
       rtcConfig: settings.webrtc,
+      lowBandwidthEnabled: media.lowBandwidthEnabled,
+      stabilityModeEnabled: settings.connection.stabilityMode,
       uuid: peerUuid(),
       callbacks: {
         onStatus: setSignalingStatus,
