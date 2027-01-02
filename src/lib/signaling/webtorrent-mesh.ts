@@ -156,7 +156,7 @@ interface PeerEntry {
 }
 
 const TRACKER_ANNOUNCE_INTERVAL = 30_000;
-const MAX_TRACKER_OFFERS = 3;
+const MAX_TRACKER_OFFERS = 5;
 const MAX_PEERS = 5;
 /** Offers stay answerable for a minute, so every tracker needs its own share of them. */
 const MAX_PENDING_OFFERS = 24;
@@ -170,6 +170,9 @@ const MAX_SHARED_FILE_SIZE = 2 * 1024 * 1024;
 const FILE_CHUNK_BYTES = 48 * 1024;
 const MAX_INCOMING_FILES_PER_PEER = 2;
 const ICE_GATHERING_TIMEOUT = 12_000;
+/** Some networks never report "complete", so send what we have after a short wait. */
+const ICE_CANDIDATE_WAIT = 2_500;
+const ICE_PUBLIC_CANDIDATE_WAIT = 300;
 
 export function canAcceptPeer(peerCount: number, pendingOfferCount: number): boolean {
   return peerCount + pendingOfferCount < MAX_PEERS;
@@ -203,18 +206,31 @@ function waitForIceGathering(pc: RTCPeerConnection): Promise<void> {
   if (pc.iceGatheringState === "complete") return Promise.resolve();
   return new Promise((resolve) => {
     let finished = false;
+    let early: ReturnType<typeof setTimeout> | undefined;
     const finish = () => {
       if (finished) return;
       finished = true;
       clearTimeout(timeout);
+      clearTimeout(soft);
+      clearTimeout(early);
       pc.removeEventListener("icegatheringstatechange", onChange);
+      pc.removeEventListener("icecandidate", onCandidate);
       resolve();
     };
     const onChange = () => {
       if (pc.iceGatheringState === "complete") finish();
     };
+    const onCandidate = (event: RTCPeerConnectionIceEvent) => {
+      const type = event.candidate?.type;
+      if (type === "srflx" || type === "relay") early ??= setTimeout(finish, ICE_PUBLIC_CANDIDATE_WAIT);
+    };
+    // Only settle early once the description holds at least one candidate.
+    const soft = setTimeout(() => {
+      if (pc.localDescription?.sdp.includes("a=candidate:")) finish();
+    }, ICE_CANDIDATE_WAIT);
     const timeout = setTimeout(finish, ICE_GATHERING_TIMEOUT);
     pc.addEventListener("icegatheringstatechange", onChange);
+    pc.addEventListener("icecandidate", onCandidate);
   });
 }
 
@@ -742,8 +758,8 @@ export class WebTorrentMesh {
     if (this.stopped) return [];
     const offers: Array<{ offer: RTCSessionDescriptionInit; offer_id: string }> = [];
     const count = Math.max(0, Math.min(MAX_TRACKER_OFFERS, MAX_PEERS - this.peers.size, MAX_PENDING_OFFERS - this.pendingOffers.size));
-    for (let index = 0; index < count; index += 1) {
-        if (this.stopped) break;
+    await Promise.all(Array.from({ length: count }, async () => {
+        if (this.stopped) return;
         const offerIdBytes = randomBytes(20);
         const offerId = toBinary(offerIdBytes);
         const entry = this.createPeerEntry(`pending-${toHex(offerIdBytes)}`);
@@ -779,7 +795,7 @@ export class WebTorrentMesh {
           entry.pc.close();
           if (error instanceof Error) this.callbacks.onStatus(error.message);
         }
-    }
+    }));
     return offers;
   }
 
