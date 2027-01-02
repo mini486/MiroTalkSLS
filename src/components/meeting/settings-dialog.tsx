@@ -336,10 +336,10 @@ export function SettingsDialog({
           <TabsContent value="video" className="space-y-5 pt-4">
             <div className="rounded-xl border bg-secondary p-4">
               <p className="text-sm font-medium">{t("Video quality")}</p>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">{t("Low bandwidth mode reduces camera resolution and frame rate to help on slower connections.")}</p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">{t("Prioritizes connection stability by reducing video quality and upload bandwidth. Audio and chat remain available.")}</p>
             </div>
             <label className="flex items-center justify-between gap-4 rounded-xl border bg-background p-4">
-              <span><strong className="block text-sm font-medium">{t("Low bandwidth mode")}</strong><small className="mt-1 block text-xs text-muted-foreground">{t("Use 360p at 15 fps when supported.")}</small></span>
+              <span><strong className="block text-sm font-medium">{t("Stability-first low speed mode")}</strong><small className="mt-1 block text-xs text-muted-foreground">{t("Camera: up to 360p at 15 fps. Video upload: capped at 220 kbps per peer.")}</small></span>
               <input type="checkbox" className="h-4 w-4 accent-primary" checked={media.lowBandwidthEnabled} onChange={media.toggleLowBandwidth} />
             </label>
           </TabsContent>
